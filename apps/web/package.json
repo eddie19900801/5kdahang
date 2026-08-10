@@ -1,0 +1,1 @@
+{"name":"@5k/navigation-web","private":true,"type":"module","scripts":{"build":"vite build --config vite.config.ts"}}

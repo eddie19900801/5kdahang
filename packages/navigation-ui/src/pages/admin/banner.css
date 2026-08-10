@@ -1,0 +1,15 @@
+.nav-banner-list{display:grid;gap:12px;margin:14px 0}
+.nav-banner-list article{display:grid;grid-template-columns:28px minmax(180px,320px) minmax(220px,1fr) 76px 58px;gap:12px;align-items:center;padding:12px;border:1px solid #2d313b;border-radius:12px;background:#101217}
+.nav-banner-list article.dragging{opacity:.45}
+.nav-banner-handle{color:#777e8d;font-size:22px;cursor:grab}
+.nav-banner-list article>img,.nav-banner-list article>.encrypted-asset-placeholder,.nav-banner-empty{width:100%;aspect-ratio:8/3;object-fit:cover;background:#20232b}
+.nav-banner-empty{display:grid;place-items:center;color:#777e8d}
+.nav-banner-fields{display:grid;gap:7px}
+.nav-content-stats{display:grid;grid-template-columns:repeat(5,minmax(68px,1fr));gap:6px}
+.nav-content-stats span{display:grid;gap:2px;padding:6px;border-radius:6px;background:#191c23;color:#8e95a4;font-size:11px;white-space:nowrap}
+.nav-content-stats b{color:#fff;font-size:13px}
+.nav-banner-fields input{min-width:0;padding:9px;border:1px solid #353945;border-radius:7px;background:#0b0d11;color:#fff}
+.nav-ad-slot-list{display:grid;gap:12px;margin:14px 0}.nav-ad-slot-list article{display:grid;grid-template-columns:150px minmax(280px,1fr) 76px;gap:12px;align-items:center;padding:12px;border:1px solid #2d313b;border-radius:10px;background:#101217}.nav-ad-slot-list article>div{display:grid;gap:4px}.nav-ad-slot-list small{color:#858b99}.nav-ad-slot-list textarea{width:100%;resize:vertical;padding:9px;border:1px solid #353945;border-radius:7px;background:#0b0d11;color:#dce0e8;font:12px/1.45 monospace}.nav-ad-slot-list button{padding:9px 7px;border:1px solid #3a3e49;border-radius:8px;background:#20232b;color:#ddd}
+.nav-banner-list article>button{padding:9px 7px;border:1px solid #3a3e49;border-radius:8px;background:#20232b;color:#ddd}
+.nav-banner-list article>button.danger{color:#ff7181;border-color:#61313b}
+@media(max-width:760px){.nav-banner-list article{grid-template-columns:24px 1fr}.nav-banner-list article>img,.nav-banner-list article>.encrypted-asset-placeholder,.nav-banner-empty,.nav-banner-fields{grid-column:2}.nav-banner-list article>button{grid-column:auto}.nav-content-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.nav-ad-slot-list article{grid-template-columns:1fr}.nav-ad-slot-list textarea{min-height:110px}}

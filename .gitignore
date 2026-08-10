@@ -1,0 +1,40 @@
+node_modules/
+dist/
+out/
+apps/*/dist/
+apps/*/node_modules/
+
+# Local browser and performance test profiles
+.chromium-*/
+chromium-perf*/
+.ad-*/
+.popup-*/
+.chromium-trace.json
+.chromium-home.png
+*-live-check.png
+
+# Deployment artifacts and historical release bundles
+deploy/*.tgz
+deploy/release-*/
+deploy/5k.ag.apache.conf
+deploy/active-6gng6d.cc.apache.conf
+deploy/ikumep-random-hosts.map
+deploy/ikumep-random-map.py
+deploy/random-redirect.php
+
+# Local environment, credentials and runtime data
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.csv
+data/
+apps/api/data/
+
+# Editor and OS files
+.idea/
+.vscode/
+*.log
+Thumbs.db
+.DS_Store

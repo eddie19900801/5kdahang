@@ -1,0 +1,116 @@
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* H5 Dark Theme - Orange accent */
+    --background-50: 0 0 6;
+    --background-100: 0 0 10;
+    --background-200: 0 0 15;
+    --background-300: 0 0 22;
+    --background-400: 0 0 30;
+    --background-500: 0 0 40;
+    --background-600: 0 0 50;
+    --background-700: 0 0 60;
+    --background-800: 0 0 70;
+    --background-900: 0 0 80;
+    --background-950: 0 0 90;
+
+    --foreground-50: 0 0 96;
+    --foreground-100: 0 0 90;
+    --foreground-200: 0 0 85;
+    --foreground-300: 0 0 75;
+    --foreground-400: 0 0 65;
+    --foreground-500: 0 0 55;
+    --foreground-600: 0 0 45;
+    --foreground-700: 0 0 35;
+    --foreground-800: 0 0 25;
+    --foreground-900: 0 0 15;
+    --foreground-950: 0 0 5;
+
+    --primary-50: 0.96 0.03 8;
+    --primary-100: 0.92 0.06 8;
+    --primary-200: 0.82 0.12 8;
+    --primary-300: 0.72 0.18 8;
+    --primary-400: 0.62 0.20 8;
+    --primary-500: 0.55 0.22 8;
+    --primary-600: 0.48 0.20 8;
+    --primary-700: 0.40 0.18 8;
+    --primary-800: 0.32 0.14 8;
+    --primary-900: 0.24 0.10 8;
+    --primary-950: 0.16 0.06 8;
+
+    --accent-50: 35 55 96;
+    --accent-100: 33 52 90;
+    --accent-200: 32 50 80;
+    --accent-300: 30 48 68;
+    --accent-400: 28 45 55;
+    --accent-500: 26 42 45;
+    --accent-600: 24 40 38;
+    --accent-700: 22 35 30;
+    --accent-800: 20 30 22;
+    --accent-900: 18 25 16;
+    --accent-950: 16 20 10;
+
+    --secondary-50: 0 0 25;
+    --secondary-100: 0 0 20;
+    --secondary-200: 0 0 18;
+    --secondary-300: 0 0 16;
+    --secondary-400: 0 0 14;
+    --secondary-500: 0 0 12;
+    --secondary-600: 0 0 10;
+    --secondary-700: 0 0 8;
+    --secondary-800: 0 0 6;
+    --secondary-900: 0 0 4;
+    --secondary-950: 0 0 2;
+
+    --font-heading: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Arial, sans-serif;
+    --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Arial, sans-serif;
+    --font-label: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Arial, sans-serif;
+
+    --color-primary: #e91e63;
+    --color-primary-light: #f06292;
+    --color-primary-dark: #c2185b;
+    --color-bg: #0a0a0a;
+    --color-bg-card: #151515;
+    --color-bg-card-hover: #1a1a1a;
+    --color-border: #2a2a2a;
+    --color-text: #f0f0f0;
+    --color-text-secondary: #999999;
+    --color-text-muted: #666666;
+  }
+
+  * {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  *::-webkit-scrollbar {
+    display: none;
+  }
+
+  body {
+    font-family: var(--font-body);
+    -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background-color: var(--color-bg);
+    color: var(--color-text);
+  }
+
+  /* Honeypot anti-spam field */
+  .hp-field {
+    position: absolute;
+    left: -9999px;
+    top: -9999px;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+  }
+}
+@keyframes nav-top-text-wave{0%,20%,100%{transform:translateY(0)}7%{transform:translateY(-4px)}13%{transform:translateY(1px)}}
+.nav-top-text-wave span{display:inline-block;animation:nav-top-text-wave 3.2s ease-in-out infinite;will-change:transform}
+@media (prefers-reduced-motion:reduce){.nav-top-text-wave span{animation:none}}
+body.nav-popup-open [data-ad-position="bottom-floating"]{display:none!important}
