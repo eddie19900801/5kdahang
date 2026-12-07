@@ -3,6 +3,9 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
+import re
+from datetime import datetime, timezone
 from pathlib import Path
 
 from huaweicloudsdkcore.auth.credentials import GlobalCredentials
@@ -14,6 +17,7 @@ from huaweicloudsdkcdn.v2 import (
     ForceRedirectConfig,
     HttpPutBody,
     ModifyDomainConfigRequestBody,
+    OriginRequestHeader,
     ShowDomainFullConfigRequest,
     UpdateDomainFullConfigRequest,
 )
@@ -42,6 +46,7 @@ def summary(api: CdnClient, domain: str) -> dict[str, object]:
     configs = data.get("configs", data)
     https = configs.get("https") or {}
     redirect = configs.get("force_redirect") or {}
+    origin_headers = configs.get("origin_request_header") or []
     return {
         "domain": domain,
         "https_status": https.get("https_status"),
@@ -53,6 +58,7 @@ def summary(api: CdnClient, domain: str) -> dict[str, object]:
         "force_redirect_type": redirect.get("type"),
         "force_redirect_code": redirect.get("redirect_code"),
         "origin_protocol": configs.get("origin_protocol"),
+        "origin_request_headers": [item.get("name") for item in origin_headers],
     }
 
 
@@ -63,6 +69,8 @@ def main() -> None:
     parser.add_argument("--certificate", type=Path)
     parser.add_argument("--private-key", type=Path)
     parser.add_argument("--dynamic-cache-protection", action="store_true")
+    parser.add_argument("--encrypted-resource-cache", action="store_true")
+    parser.add_argument("--origin-protocol", choices=("http", "https", "follow"), default="https")
     args = parser.parse_args()
     api = client(args.credentials)
 
@@ -74,21 +82,40 @@ def main() -> None:
                 CacheRules(match_type="file_extension", match_value=".php", ttl=0, ttl_unit="s", priority=99, follow_origin="off", force_cache="off"),
                 CacheRules(match_type="all", match_value="", ttl=0, ttl_unit="s", priority=1, follow_origin="on", force_cache="off"),
             ]
+        elif args.encrypted_resource_cache:
+            cache_rules = [
+                CacheRules(match_type="file_extension", match_value=".enc", ttl=365, ttl_unit="d", priority=100, follow_origin="off", force_cache="on"),
+                CacheRules(match_type="all", match_value="", ttl=0, ttl_unit="s", priority=1, follow_origin="on", force_cache="off"),
+            ]
+        origin_headers = None
+        if args.encrypted_resource_cache:
+            secret = os.environ.get("CDN_ORIGIN_SECRET", "")
+            if len(secret) < 24:
+                raise SystemExit("CDN_ORIGIN_SECRET is required for encrypted resource CDN configuration")
+            origin_headers = [
+                OriginRequestHeader(name="X-Resource-Client-IP", value="${remote_addr}", action="set"),
+                OriginRequestHeader(name="X-Resource-CDN-Auth", value=secret, action="set"),
+            ]
         body = ModifyDomainConfigRequestBody(
             configs=Configs(
                 https=HttpPutBody(
                     https_status="on",
                     certificate_type="server",
                     certificate_source=0,
-                    certificate_name=args.domain.replace(".", "-") + "-letsencrypt-20260807",
+                    certificate_name=(
+                        re.sub(r"[^a-zA-Z0-9-]+", "-", args.domain).strip("-")
+                        + "-letsencrypt-"
+                        + datetime.now(timezone.utc).strftime("%Y%m%d")
+                    ),
                     certificate_value=args.certificate.read_text(encoding="ascii"),
                     private_key=args.private_key.read_text(encoding="ascii"),
                     http2_status="on",
                     tls_version="TLSv1.2,TLSv1.3",
                 ),
-                origin_protocol="https",
+                origin_protocol=args.origin_protocol,
                 force_redirect=ForceRedirectConfig(status="on", type="https", redirect_code=301),
                 cache_rules=cache_rules,
+                origin_request_header=origin_headers,
             )
         )
         response = api.update_domain_full_config(

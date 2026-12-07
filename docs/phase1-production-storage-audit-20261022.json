@@ -1,0 +1,628 @@
+﻿{
+  "generatedAt": "2026-10-22T09:40:21.933Z",
+  "filename": "/app/data/db.json.sqlite",
+  "sqlite": {
+    "pageSize": 4096,
+    "pageCount": 96260,
+    "freePages": 0,
+    "logicalBytes": 394280960,
+    "reclaimableBytes": 0,
+    "baselineBytes": 345934741,
+    "baselineImportedAt": "2026-10-21T19:58:41.863Z",
+    "overrideRows": 173641,
+    "overridePathBytes": 15842713,
+    "overrideValueBytes": 5180360
+  },
+  "baselineRoots": [
+    {
+      "name": "analytics",
+      "bytes": 272241857,
+      "items": 14
+    },
+    {
+      "name": "traffic",
+      "bytes": 71479734,
+      "items": 11
+    },
+    {
+      "name": "channels",
+      "bytes": 1921166,
+      "items": 8
+    },
+    {
+      "name": "appDownloadAttribution",
+      "bytes": 116177,
+      "items": 951
+    },
+    {
+      "name": "appPackageDaily",
+      "bytes": 101705,
+      "items": 3
+    },
+    {
+      "name": "categories",
+      "bytes": 24261,
+      "items": 7
+    },
+    {
+      "name": "clickCounts",
+      "bytes": 10364,
+      "items": 307
+    },
+    {
+      "name": "profiles",
+      "bytes": 9280,
+      "items": 20
+    },
+    {
+      "name": "performance",
+      "bytes": 8622,
+      "items": 2
+    },
+    {
+      "name": "appInstallDevices",
+      "bytes": 6752,
+      "items": 2
+    },
+    {
+      "name": "searchAnalytics",
+      "bytes": 4551,
+      "items": 7
+    },
+    {
+      "name": "site",
+      "bytes": 3873,
+      "items": 17
+    },
+    {
+      "name": "adCenter",
+      "bytes": 3004,
+      "items": 6
+    },
+    {
+      "name": "agents",
+      "bytes": 1979,
+      "items": 8
+    },
+    {
+      "name": "appPackages",
+      "bytes": 902,
+      "items": 2
+    },
+    {
+      "name": "admins",
+      "bytes": 218,
+      "items": 1
+    },
+    {
+      "name": "news",
+      "bytes": 41,
+      "items": 3
+    },
+    {
+      "name": "messages",
+      "bytes": 2,
+      "items": 0
+    }
+  ],
+  "largestBusinessBranches": [
+    {
+      "path": "/analytics/iconDaily",
+      "bytes": 114970101,
+      "items": 62
+    },
+    {
+      "path": "/analytics/linkUniqueImpressions",
+      "bytes": 92543344,
+      "items": 349
+    },
+    {
+      "path": "/analytics/iconHourly",
+      "bytes": 50085368,
+      "items": 14
+    },
+    {
+      "path": "/traffic/visitors",
+      "bytes": 16024801,
+      "items": 163083
+    },
+    {
+      "path": "/traffic/daily",
+      "bytes": 13001154,
+      "items": 65
+    },
+    {
+      "path": "/traffic/channelDaily",
+      "bytes": 12890844,
+      "items": 9
+    },
+    {
+      "path": "/traffic/environmentDaily",
+      "bytes": 11813785,
+      "items": 30
+    },
+    {
+      "path": "/analytics/elementDaily",
+      "bytes": 8717505,
+      "items": 39
+    },
+    {
+      "path": "/traffic/rawIpDaily",
+      "bytes": 3938266,
+      "items": 9
+    },
+    {
+      "path": "/traffic/referrerDaily",
+      "bytes": 3685690,
+      "items": 9
+    },
+    {
+      "path": "/traffic/ips",
+      "bytes": 3678881,
+      "items": 114965
+    },
+    {
+      "path": "/analytics/bannerStats",
+      "bytes": 3591329,
+      "items": 10
+    },
+    {
+      "path": "/traffic/channelVisitors",
+      "bytes": 3486987,
+      "items": 9
+    },
+    {
+      "path": "/traffic/hourly",
+      "bytes": 1953035,
+      "items": 30
+    },
+    {
+      "path": "/channels/CHBCE4AA0C",
+      "bytes": 1489507,
+      "items": 4
+    },
+    {
+      "path": "/analytics/linkUniqueClicks",
+      "bytes": 1356368,
+      "items": 306
+    },
+    {
+      "path": "/traffic/channelHourly",
+      "bytes": 1006132,
+      "items": 9
+    },
+    {
+      "path": "/analytics/popupStats",
+      "bytes": 960855,
+      "items": 5
+    },
+    {
+      "path": "/channels/CHEA5FBDF6",
+      "bytes": 260481,
+      "items": 4
+    },
+    {
+      "path": "/channels/CHCDCA493E",
+      "bytes": 85818,
+      "items": 4
+    },
+    {
+      "path": "/channels/CHFD6E4501",
+      "bytes": 66210,
+      "items": 4
+    },
+    {
+      "path": "/appPackageDaily/2026-10-21",
+      "bytes": 50702,
+      "items": 2
+    },
+    {
+      "path": "/appPackageDaily/2026-10-20",
+      "bytes": 48906,
+      "items": 2
+    },
+    {
+      "path": "/channels/CH776D5F18",
+      "bytes": 15695,
+      "items": 4
+    },
+    {
+      "path": "/analytics/linkImpressions",
+      "bytes": 12978,
+      "items": 359
+    },
+    {
+      "path": "/analytics/daily",
+      "bytes": 3003,
+      "items": 63
+    },
+    {
+      "path": "/channels/CHB4C7C9FA",
+      "bytes": 2916,
+      "items": 4
+    },
+    {
+      "path": "/adCenter/placements",
+      "bytes": 2546,
+      "items": 10
+    },
+    {
+      "path": "/appPackageDaily/2026-10-22",
+      "bytes": 2054,
+      "items": 2
+    },
+    {
+      "path": "/searchAnalytics/2026-10-14",
+      "bytes": 949,
+      "items": 5
+    },
+    {
+      "path": "/searchAnalytics/2026-10-21",
+      "bytes": 900,
+      "items": 3
+    },
+    {
+      "path": "/searchAnalytics/2026-10-20",
+      "bytes": 863,
+      "items": 4
+    },
+    {
+      "path": "/searchAnalytics/2026-10-16",
+      "bytes": 854,
+      "items": 2
+    },
+    {
+      "path": "/searchAnalytics/2026-10-19",
+      "bytes": 494,
+      "items": 1
+    },
+    {
+      "path": "/analytics/categoryViews",
+      "bytes": 362,
+      "items": 14
+    },
+    {
+      "path": "/channels/CH48291CA5",
+      "bytes": 268,
+      "items": 4
+    },
+    {
+      "path": "/analytics/profileImpressions",
+      "bytes": 216,
+      "items": 20
+    },
+    {
+      "path": "/adCenter/sites",
+      "bytes": 204,
+      "items": 2
+    },
+    {
+      "path": "/searchAnalytics/2026-10-22",
+      "bytes": 200,
+      "items": 1
+    },
+    {
+      "path": "/searchAnalytics/2026-10-17",
+      "bytes": 192,
+      "items": 1
+    }
+  ],
+  "overrideFamilies": [
+    {
+      "family": "/analytics/iconDaily",
+      "rows": 56002,
+      "path_bytes": 5767493,
+      "value_bytes": 1448659
+    },
+    {
+      "family": "/analytics/iconHourly",
+      "rows": 55720,
+      "path_bytes": 5840069,
+      "value_bytes": 1589666
+    },
+    {
+      "family": "/analytics",
+      "rows": 28255,
+      "path_bytes": 2205079,
+      "value_bytes": 732937
+    },
+    {
+      "family": "/traffic",
+      "rows": 11651,
+      "path_bytes": 657118,
+      "value_bytes": 579457
+    },
+    {
+      "family": "/traffic/channelDaily",
+      "rows": 10332,
+      "path_bytes": 721779,
+      "value_bytes": 431517
+    },
+    {
+      "family": "/traffic/daily",
+      "rows": 4150,
+      "path_bytes": 154872,
+      "value_bytes": 107878
+    },
+    {
+      "family": "/channels",
+      "rows": 2842,
+      "path_bytes": 120851,
+      "value_bytes": 73524
+    },
+    {
+      "family": "/analytics/elementDaily",
+      "rows": 2417,
+      "path_bytes": 265077,
+      "value_bytes": 62413
+    },
+    {
+      "family": "/traffic/rawIpDaily",
+      "rows": 2073,
+      "path_bytes": 98811,
+      "value_bytes": 150007
+    },
+    {
+      "family": "/appPackageDaily",
+      "rows": 145,
+      "path_bytes": 9119,
+      "value_bytes": 2715
+    },
+    {
+      "family": "/clickCounts",
+      "rows": 34,
+      "path_bytes": 1768,
+      "value_bytes": 101
+    },
+    {
+      "family": "/appDownloadAttribution",
+      "rows": 24,
+      "path_bytes": 1344,
+      "value_bytes": 2066
+    },
+    {
+      "family": "/appInstallDevices",
+      "rows": 12,
+      "path_bytes": 447,
+      "value_bytes": 264
+    },
+    {
+      "family": "/performance",
+      "rows": 8,
+      "path_bytes": 294,
+      "value_bytes": 62
+    }
+  ],
+  "largestOverrides": [
+    {
+      "path": "/traffic/rawIpDaily/2026-10-22/hash:094b864e26",
+      "operation": "set",
+      "bytes": 275,
+      "revision": 160787
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/04",
+      "operation": "set",
+      "bytes": 229,
+      "revision": 306
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/05",
+      "operation": "set",
+      "bytes": 229,
+      "revision": 19472
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/06",
+      "operation": "set",
+      "bytes": 229,
+      "revision": 39647
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/07",
+      "operation": "set",
+      "bytes": 229,
+      "revision": 56614
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/08",
+      "operation": "set",
+      "bytes": 229,
+      "revision": 76257
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/09",
+      "operation": "set",
+      "bytes": 229,
+      "revision": 107268
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/10",
+      "operation": "set",
+      "bytes": 229,
+      "revision": 132882
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/11",
+      "operation": "set",
+      "bytes": 229,
+      "revision": 152339
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/12",
+      "operation": "set",
+      "bytes": 229,
+      "revision": 174418
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/13",
+      "operation": "set",
+      "bytes": 229,
+      "revision": 207365
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/14",
+      "operation": "set",
+      "bytes": 229,
+      "revision": 241776
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/15",
+      "operation": "set",
+      "bytes": 229,
+      "revision": 277415
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/16",
+      "operation": "set",
+      "bytes": 229,
+      "revision": 312977
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/17",
+      "operation": "set",
+      "bytes": 229,
+      "revision": 338778
+    },
+    {
+      "path": "/analytics/elementDaily/2026-10-22/profile/d19",
+      "operation": "set",
+      "bytes": 217,
+      "revision": 64084
+    },
+    {
+      "path": "/analytics/elementDaily/2026-10-22/profile/d20",
+      "operation": "set",
+      "bytes": 217,
+      "revision": 64086
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/04/ad-340a6010-ebca-4626-a6c3-c0b1e7895482",
+      "operation": "set",
+      "bytes": 185,
+      "revision": 315
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/04/ad-be76b9e2-0ac4-4656-a291-89d36b42e2fe",
+      "operation": "set",
+      "bytes": 185,
+      "revision": 324
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/04/ad-7c83045e-68e0-4b4e-9e8c-3c16e186aba3",
+      "operation": "set",
+      "bytes": 185,
+      "revision": 333
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/04/ad-03c5d097-d642-49fc-97a8-84d2a83b6c40",
+      "operation": "set",
+      "bytes": 185,
+      "revision": 342
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/04/ad-a18b9c0a-5e87-4a1f-a6dd-24545d3b5614",
+      "operation": "set",
+      "bytes": 185,
+      "revision": 351
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/04/ad-4fb42e11-5cc5-4c09-a586-34fde6d0d297",
+      "operation": "set",
+      "bytes": 185,
+      "revision": 360
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/04/ad-b155bf6d-5b34-4c7c-86b8-92bf181940b8",
+      "operation": "set",
+      "bytes": 185,
+      "revision": 369
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/04/ad-8a6af041-53cb-4ec9-933c-4576f7a4f7fb",
+      "operation": "set",
+      "bytes": 185,
+      "revision": 378
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/04/ad-704f06e3-4d9b-444b-b4f0-98f381305158",
+      "operation": "set",
+      "bytes": 185,
+      "revision": 387
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/04/ad-5fc5aa4c-90f1-4f6a-b104-a0aca10b2248",
+      "operation": "set",
+      "bytes": 185,
+      "revision": 396
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/04/ad-bbb1ba75-c717-4ba2-929f-e6caae78bd92",
+      "operation": "set",
+      "bytes": 185,
+      "revision": 405
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/04/ad-3b3150f2-a321-4da0-8216-036f1ee05399",
+      "operation": "set",
+      "bytes": 185,
+      "revision": 414
+    },
+    {
+      "path": "/analytics/iconHourly/2026-10-22/04/ad-2693af7d-5a46-4123-9ba9-a28e59a91a8d",
+      "operation": "set",
+      "bytes": 185,
+      "revision": 423
+    }
+  ],
+  "objectSizes": [
+    {
+      "name": "legacy_baseline",
+      "bytes": 346275840,
+      "unused": 2825,
+      "pages": 84540
+    },
+    {
+      "name": "state_overrides",
+      "bytes": 24817664,
+      "unused": 434824,
+      "pages": 6059
+    },
+    {
+      "name": "sqlite_autoindex_state_overrides_1",
+      "bytes": 20213760,
+      "unused": 2624373,
+      "pages": 4935
+    },
+    {
+      "name": "state_revision",
+      "bytes": 2482176,
+      "unused": 439650,
+      "pages": 606
+    },
+    {
+      "name": "storage_meta",
+      "bytes": 4096,
+      "unused": 4053,
+      "pages": 1
+    },
+    {
+      "name": "sqlite_stat1",
+      "bytes": 4096,
+      "unused": 3934,
+      "pages": 1
+    },
+    {
+      "name": "sqlite_schema",
+      "bytes": 4096,
+      "unused": 3196,
+      "pages": 1
+    },
+    {
+      "name": "sqlite_autoindex_storage_meta_1",
+      "bytes": 4096,
+      "unused": 4061,
+      "pages": 1
+    }
+  ]
+}

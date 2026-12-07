@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "verify:analytics-v2": "npm run build && node scripts/verify-analytics-v2.mjs",
+    "migrate:analytics-v2": "npm run build && node scripts/migrate-analytics-v2.mjs",
+    "archive:legacy-analytics": "npm run build && node scripts/archive-legacy-analytics.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",

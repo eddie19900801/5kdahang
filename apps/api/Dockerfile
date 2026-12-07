@@ -11,6 +11,7 @@ WORKDIR /app
 ENV NODE_ENV=production PORT=4020 DATA_FILE=/app/data/db.json
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+COPY assets ./assets
 COPY package.json ./
 EXPOSE 4020
 CMD ["node", "dist/index.js"]

@@ -1,7 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   adminLogin,
+  adminSsoLogin,
   getAdminDashboard,
+  getAdminBootstrap,
   removeAdminMessage,
   saveAdminContent,
   saveAdminProfile,
@@ -21,6 +23,36 @@ import {
   type AgentDashboard,
   type AdminDashboard,
   type SiteConfig,
+  getAdminNews,
+  createNewsCategory,
+  updateNewsCategory,
+  deleteNewsCategory,
+  saveNewsArticle,
+  deleteNewsArticle,
+  type AdminNewsData,
+  type AdminNewsArticle,
+  getAdCenter,
+  saveAdCenterRecord,
+  deleteAdCenterRecord,
+  type AdCenterData,
+  type AdProduct,
+  type AdCreative,
+  type AdDelivery,
+  getAppPackages,
+  saveAppPackage,
+  deleteAppPackage,
+  type AppPackageData,
+  type AppPackage,
+  getReportingMeta,
+  getReportingOverview,
+  getNavigationFunnel,
+  type NavigationFunnel,
+  type ReportingMeta,
+  type ReportingOverview,
+  type ReportingFilter,
+  getRolloutStatus,
+  setRolloutStatus as updateRolloutStatus,
+  type RolloutStatus,
 } from "@/lib/api";
 import { navCategories } from "@/mocks/navLinks";
 import { datingProfiles } from "@/mocks/datingProfiles";
@@ -29,8 +61,13 @@ import "./content.css";
 import "./captcha.css";
 import "./banner.css";
 import "./icon-detail.css";
+import "./package-links.css";
 import { routeBase } from "../../lib/runtime-path";
 import EncryptedImage, { EncryptedVideo } from "@/components/EncryptedImage";
+import { AdminMenu } from "@/features/admin-shell/AdminMenu";
+import type { AdminPageId } from "@/features/admin-shell/model";
+import { CreativePicker } from "@/features/advertising/CreativePicker";
+import type { NavigationCreativeType } from "@/features/advertising/model";
 const IconTrendChart = lazy(() => import("./IconTrendChart"));
 const RealtimeUvChart = lazy(() => import("./RealtimeUvChart"));
 
@@ -67,6 +104,8 @@ export default function AdminPage() {
   const [token, setToken] = useState(
     () => localStorage.getItem("navigation_admin_token") || "",
   );
+  const [ssoChecking, setSsoChecking] = useState(() => !localStorage.getItem("navigation_admin_token") && Boolean(localStorage.getItem("ad_admin_token")));
+  const ssoAttempted = useRef(false);
   const [role, setRole] = useState<"admin" | "agent">(() =>
     localStorage.getItem("navigation_admin_role") === "agent"
       ? "agent"
@@ -84,17 +123,19 @@ export default function AdminPage() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [savingProfileId, setSavingProfileId] = useState("");
-  const [activePage, setActivePage] = useState<
-    | "overview"
-    | "traffic"
-    | "icons"
-    | "dating"
-    | "content"
-    | "site"
-    | "banners"
-    | "popups"
-    | "agents"
-  >("overview");
+  const [activePage, setActivePage] = useState<AdminPageId>(()=>{
+    const requested=new URLSearchParams(location.search).get('section') as AdminPageId|null;
+    return !requested||requested==='ads'||requested==='news'||requested==='releases'?"overview":requested;
+  });
+  const [dailyPage, setDailyPage] = useState(1);
+  const [dashboardChannel,setDashboardChannel]=useState("");
+  const [reportingMeta,setReportingMeta]=useState<ReportingMeta>();
+  const [reportingOverview,setReportingOverview]=useState<ReportingOverview>();
+  const [navigationFunnel,setNavigationFunnel]=useState<NavigationFunnel>();
+  const [rolloutStatus,setRolloutStatus]=useState<RolloutStatus>();
+  const [reportFilter,setReportFilter]=useState<ReportingFilter>(()=>{const query=new URLSearchParams(location.search);return {from:query.get('from')||beijingDay(-29),to:query.get('to')||beijingDay(),siteId:query.get('siteId')||'',channelId:query.get('channelId')||'',platform:query.get('platform')||'all',attribution:query.get('attribution')==='first'?'first':'last'};});
+  const [sourcePage,setSourcePage]=useState(1);
+  const [searchKeywordPage,setSearchKeywordPage]=useState(1);
   const [activeCategoryId, setActiveCategoryId] = useState("");
   const [draggingCategoryId, setDraggingCategoryId] = useState("");
   const [dragTargetCategoryId, setDragTargetCategoryId] = useState("");
@@ -103,12 +144,6 @@ export default function AdminPage() {
   const [draggingLinkId, setDraggingLinkId] = useState("");
   const [draggingBannerId, setDraggingBannerId] = useState("");
   const [draggingPopupId, setDraggingPopupId] = useState("");
-  const [linkEditor, setLinkEditor] = useState<{
-    categoryIndex: number;
-    linkIndex: number;
-    name: string;
-    value: string;
-  } | null>(null);
   const pendingCategoryOrder = useRef<AdminDashboard["categories"] | null>(
     null,
   );
@@ -141,7 +176,18 @@ export default function AdminPage() {
     account: "",
     password: "",
   });
-  const [linkUploadProgress, setLinkUploadProgress] = useState<Record<string, number>>({});
+  const [creativePickerType,setCreativePickerType]=useState<NavigationCreativeType|null>(null);
+  const [newsData,setNewsData]=useState<AdminNewsData>();
+  const [newsEditor,setNewsEditor]=useState<Partial<AdminNewsArticle>|null>(null);
+  const [newsLoading,setNewsLoading]=useState(false);
+  const [newNewsCategory,setNewNewsCategory]=useState({name:'',slug:''});
+  const [adCenter,setAdCenter]=useState<AdCenterData>();
+  const [adTab,setAdTab]=useState<'overview'|'products'|'creatives'|'placements'|'deliveries'|'analytics'>('overview');
+  const [adEditor,setAdEditor]=useState<{kind:'product'|'creative'|'delivery';value:Record<string,unknown>|AdProduct|AdCreative|AdDelivery}|null>(null);
+  const [appPackages,setAppPackages]=useState<AppPackageData>();
+  const [appPackageChannel,setAppPackageChannel]=useState("");
+  const emptyAppPackage={key:'',name:'',androidPackage:'',iosIdentifier:'',icon:'',navigationUrl:'',landingOrigin:'',apkUrl:'',status:'active' as 'active'|'disabled'};
+  const [appPackageEditor,setAppPackageEditor]=useState<(typeof emptyAppPackage)&{id?:string}>({...emptyAppPackage});
 
   const refreshCaptcha = async () => {
     try {
@@ -157,8 +203,42 @@ export default function AdminPage() {
     return () => window.clearTimeout(timer);
   }, [notice, token]);
   useEffect(() => {
-    if (!token) void refreshCaptcha();
+    if (token || ssoAttempted.current) return;
+    const adToken = localStorage.getItem("ad_admin_token") || "";
+    if (!adToken) {
+      setSsoChecking(false);
+      void refreshCaptcha();
+      return;
+    }
+    ssoAttempted.current = true;
+    setSsoChecking(true);
+    void adminSsoLogin()
+      .then((result) => {
+        localStorage.setItem("navigation_admin_token", result.token);
+        localStorage.setItem("navigation_admin_role", result.role);
+        localStorage.setItem("navigation_last_account", result.admin.account);
+        setRole(result.role);
+        setToken(result.token);
+        setNotice(`欢迎，${result.admin.name}`);
+      })
+      .catch((error) => {
+        setNotice((error as Error).message);
+        void refreshCaptcha();
+      })
+      .finally(() => setSsoChecking(false));
   }, [token]);
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      ssoAttempted.current = false;
+      setToken("");
+      setDashboard(undefined);
+      setAgentDashboard(undefined);
+      setConfig(undefined);
+      setNotice("登录已过期，请重新登录");
+    };
+    window.addEventListener("navigation:admin-unauthorized", handleUnauthorized);
+    return () => window.removeEventListener("navigation:admin-unauthorized", handleUnauthorized);
+  }, []);
   useEffect(() => {
     if (!token || role !== "admin" || !dashboard) return;
     void getAdminIconStats(
@@ -177,13 +257,17 @@ export default function AdminPage() {
         setAgentDashboard(await getAgentDashboard());
         return;
       }
-      let data = await getAdminDashboard();
+      let data:AdminDashboard;
+      if(activePage==='overview'){
+        try{const rollout=await getRolloutStatus();setRolloutStatus(rollout);if(!rollout.useV2)throw new Error('legacy-rollout');const meta=await getReportingMeta();setReportingMeta(meta);data=await getAdminBootstrap();}
+        catch{data=await getAdminDashboard(dashboardChannel);}
+      }else data=await getAdminDashboard(dashboardChannel);
       if (!data.categories.length && !data.profiles.length) {
         await saveAdminContent(
           navCategories,
           datingProfiles.map((profile) => ({ ...profile, targetUrl: "" })),
         );
-        data = await getAdminDashboard();
+        data = await getAdminDashboard(dashboardChannel);
       }
       setDashboard(data);
       savedCategoriesFingerprint.current = JSON.stringify(data.categories);
@@ -195,19 +279,35 @@ export default function AdminPage() {
       );
     } catch (error) {
       setNotice((error as Error).message);
-      if ((error as Error).message.includes("401")) {
+      if ((error as Error).message.includes("登录已过期")) {
         localStorage.removeItem("navigation_admin_token");
+        localStorage.removeItem("navigation_admin_role");
         setToken("");
       }
     }
   };
   useEffect(() => {
     if (token) void load();
-  }, [token, role]);
+  }, [token, role, dashboardChannel, activePage]);
+  useEffect(()=>{
+    const query=new URLSearchParams(location.search);query.set('section',activePage);
+    for(const [key,value] of Object.entries(reportFilter)){if(value&&value!=='all')query.set(key,value);else query.delete(key);}
+    history.replaceState(null,'',`${location.pathname}?${query.toString()}`);
+  },[activePage,reportFilter]);
+  useEffect(()=>{if(!token||role!=='admin')return;void getRolloutStatus().then(status=>{setRolloutStatus(status);if(status.useV2)return getReportingMeta().then(setReportingMeta);setReportingMeta(undefined);}).catch(()=>{setRolloutStatus(undefined);setReportingMeta(undefined);});},[token,role]);
+  useEffect(()=>{
+    if(!token||role!=='admin'||!["overview","daily","traffic","icons"].includes(activePage))return;
+    void getReportingOverview(reportFilter).then(setReportingOverview).catch(()=>setReportingOverview(undefined));
+  },[token,role,activePage,reportFilter]);
+  useEffect(()=>{
+    if(!token||role!=='admin'||activePage!=="overview")return;
+    void getNavigationFunnel({from:reportFilter.from,to:reportFilter.to}).then(setNavigationFunnel).catch(()=>setNavigationFunnel(undefined));
+  },[token,role,activePage,reportFilter.from,reportFilter.to]);
   const refreshOverview = async () => {
     if (role !== "admin") return;
     try {
-      const fresh = await getAdminDashboard();
+      if(reportingMeta){const [overview,funnel]=await Promise.all([getReportingOverview(reportFilter),getNavigationFunnel({from:reportFilter.from,to:reportFilter.to}).catch(()=>undefined)]);setReportingOverview(overview);setNavigationFunnel(funnel);return;}
+      const fresh = await getAdminDashboard(dashboardChannel);
       setDashboard((current) => current ? {
         ...current,
         analytics: fresh.analytics,
@@ -225,7 +325,16 @@ export default function AdminPage() {
     if (!token || role !== "admin" || activePage !== "overview") return;
     const timer = window.setInterval(() => void refreshOverview(), 30_000);
     return () => window.clearInterval(timer);
-  }, [token, role, activePage]);
+  }, [token, role, activePage, dashboardChannel, reportingMeta, reportFilter]);
+  const loadNews=async()=>{setNewsLoading(true);try{setNewsData(await getAdminNews());}catch(error){setNotice((error as Error).message);}finally{setNewsLoading(false);}};
+  useEffect(()=>{if(token&&role==='admin'&&activePage==='news'&&!newsData)void loadNews();},[token,role,activePage,newsData]);
+
+  const emptyNewsArticle=():Partial<AdminNewsArticle>=>({title:'',slug:'',summary:'',cover:'',content:'',source:'5K新闻',author:'',categoryId:newsData?.categories[0]?.id||'',tags:[],status:'draft',featured:false,hot:false,sort:0,scheduledAt:''});
+  const submitNewsArticle=async()=>{if(!newsEditor)return;setBusy(true);try{const saved=await saveNewsArticle({title:newsEditor.title||'',slug:newsEditor.slug||'',summary:newsEditor.summary||'',cover:newsEditor.cover||'',content:newsEditor.content||'',source:newsEditor.source||'5K新闻',author:newsEditor.author||'',categoryId:newsEditor.categoryId||'',tags:newsEditor.tags||[],status:newsEditor.status||'draft',featured:Boolean(newsEditor.featured),hot:Boolean(newsEditor.hot),sort:Number(newsEditor.sort)||0,scheduledAt:newsEditor.status==='scheduled'&&newsEditor.scheduledAt?new Date(newsEditor.scheduledAt).toISOString():''},newsEditor.id);setNotice(newsEditor.id?'文章保存成功':'文章创建成功');setNewsEditor(saved);await loadNews();}catch(error){setNotice((error as Error).message);}finally{setBusy(false);}};
+  const loadAdCenter=async()=>{try{setAdCenter(await getAdCenter());}catch(error){setNotice((error as Error).message);}};
+  useEffect(()=>{if(token&&role==='admin'&&activePage==='ads'&&!adCenter)void loadAdCenter();},[token,role,activePage,adCenter]);
+  useEffect(()=>{if(token&&role==='admin'&&activePage==='packages'&&!appPackages)void getAppPackages().then(setAppPackages).catch(error=>setNotice((error as Error).message));},[token,role,activePage,appPackages]);
+  const saveAdEditor=async()=>{if(!adEditor)return;setBusy(true);try{const collection=adEditor.kind==='product'?'products':adEditor.kind==='creative'?'creatives':'deliveries';const value=adEditor.value as {id?:string};await saveAdCenterRecord(collection,value as never,value.id);setNotice(value.id?'广告资料保存成功':'广告资料创建成功');setAdEditor(null);await loadAdCenter();}catch(error){setNotice((error as Error).message);}finally{setBusy(false);}};
 
   const login = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -251,6 +360,9 @@ export default function AdminPage() {
       setBusy(false);
     }
   };
+
+  if (!token && ssoChecking)
+    return <div className="nav-admin-login"><div className="nav-admin-logo">5K</div><p>正在验证后台登录状态…</p></div>;
 
   if (!token)
     return (
@@ -396,7 +508,16 @@ export default function AdminPage() {
     const percent = ((today - yesterday) / yesterday * 100).toFixed(1);
     return `较昨日 ${Number(percent) >= 0 ? "+" : ""}${percent}%`;
   };
-  const dailyTotals = dashboard.traffic.daily.reduce((total,item)=>({pv:total.pv+item.pv,uv:total.uv+item.uv,uniqueIps:total.uniqueIps+item.uniqueIps,sessions:total.sessions+item.sessions,newUsers:total.newUsers+item.newUsers,impressions:total.impressions+item.impressions,clicks:total.clicks+item.clicks}),{pv:0,uv:0,uniqueIps:0,sessions:0,newUsers:0,impressions:0,clicks:0});
+  const v2Daily = reportingOverview?.trend.map(item=>({day:item.day,pv:item.pv,uv:item.uv,uniqueIps:item.uniqueIps,sessions:item.sessions,newUsers:item.newVisitors,retention1:0,retention7:0,impressions:item.impressions,clicks:item.clicks,ctr:item.impressions?item.clicks/item.impressions*100:0}))||[];
+  // The reporting API already applies the selected date range. Keep one source
+  // of truth for the filters and show the newest day first in the paged table.
+  const filteredDaily = [...(reportingOverview?v2Daily:dashboard.traffic.daily)].sort((a,b)=>b.day.localeCompare(a.day));
+  const dailyPageCount = Math.max(1, Math.ceil(filteredDaily.length / 20));
+  const currentDailyPage = Math.min(dailyPage, dailyPageCount);
+  const pagedDaily = filteredDaily.slice((currentDailyPage - 1) * 20, currentDailyPage * 20);
+  const dailyTotals = filteredDaily.reduce((total,item)=>({pv:total.pv+item.pv,uv:total.uv+item.uv,uniqueIps:total.uniqueIps+item.uniqueIps,sessions:total.sessions+item.sessions,newUsers:total.newUsers+item.newUsers,impressions:total.impressions+item.impressions,clicks:total.clicks+item.clicks}),{pv:0,uv:0,uniqueIps:0,sessions:0,newUsers:0,impressions:0,clicks:0});
+  const sourcePageCount=Math.max(1,Math.ceil(dashboard.traffic.sources.length/20)),currentSourcePage=Math.min(sourcePage,sourcePageCount),pagedSources=dashboard.traffic.sources.slice((currentSourcePage-1)*20,currentSourcePage*20);
+  const searchKeywordPageCount=Math.max(1,Math.ceil(dashboard.traffic.searchKeywords.length/20)),currentSearchKeywordPage=Math.min(searchKeywordPage,searchKeywordPageCount),pagedSearchKeywords=dashboard.traffic.searchKeywords.slice((currentSearchKeywordPage-1)*20,currentSearchKeywordPage*20);
   const cancelContentChanges = () => {
     if (!savedCategoriesFingerprint.current) return;
     setDashboard({
@@ -465,40 +586,6 @@ export default function AdminPage() {
       setNotice((error as Error).message);
     } finally {
       setBusy(false);
-    }
-  };
-  const uploadLinkImage = async (
-    file: File,
-    categoryIndex: number,
-    linkIndex: number,
-  ) => {
-    setBusy(true);
-    try {
-      const linkId = dashboard.categories[categoryIndex].links[linkIndex].id;
-      setLinkUploadProgress((current) => ({ ...current, [linkId]: 0 }));
-      const uploaded = await uploadAdminImage(
-        file,
-        (percent) =>
-          setLinkUploadProgress((current) => ({ ...current, [linkId]: percent })),
-        "icon",
-      );
-      const categories = structuredClone(dashboard.categories);
-      categories[categoryIndex].links[linkIndex].image = uploaded.url;
-      categories[categoryIndex].links[linkIndex].imageSize = uploaded.size;
-      const saved = await saveAdminContent(categories, dashboard.profiles);
-      savedCategoriesFingerprint.current = JSON.stringify(saved.categories);
-      setDashboard({ ...dashboard, ...saved });
-      setNotice("图标已上传并自动保存，列表已更新");
-    } catch (error) {
-      setNotice((error as Error).message);
-    } finally {
-      setBusy(false);
-      const linkId = dashboard.categories[categoryIndex]?.links[linkIndex]?.id;
-      if (linkId) setLinkUploadProgress((current) => {
-        const next = { ...current };
-        delete next[linkId];
-        return next;
-      });
     }
   };
   const filteredLinkStats = iconStats
@@ -614,31 +701,6 @@ export default function AdminPage() {
     links.splice(targetIndex < 0 ? links.length : targetIndex, 0, source);
     setDashboard({ ...dashboard, categories });
   };
-  const confirmLinkChange = async () => {
-    if (!linkEditor) return;
-    try {
-      const parsed = new URL(linkEditor.value);
-      if (!["http:", "https:"].includes(parsed.protocol))
-        throw new Error("protocol");
-    } catch {
-      setNotice("请输入正确的 http 或 https 链接");
-      return;
-    }
-    setBusy(true);
-    try {
-      const categories = structuredClone(dashboard.categories);
-      categories[linkEditor.categoryIndex].links[linkEditor.linkIndex].url =
-        linkEditor.value.trim();
-      const saved = await saveAdminContent(categories, dashboard.profiles);
-      setDashboard({ ...dashboard, ...saved });
-      setLinkEditor(null);
-      setNotice("链接已替换并保存");
-    } catch (error) {
-      setNotice((error as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const publish = async () => {
     if (busy) return;
@@ -653,8 +715,44 @@ export default function AdminPage() {
     }
   };
 
+  const appPackageDailyRows = appPackages?.daily.flatMap(({day,packages}) =>
+    Object.entries(packages).flatMap(([packageKey,channels]) => {
+      const matched = Object.entries(channels).filter(([channelPlatform]) =>
+        !appPackageChannel || channelPlatform.split(":")[0] === appPackageChannel,
+      );
+      if (!matched.length) return [];
+      const visitors = new Set<string>();
+      const totals = matched.reduce(
+        (result,[,metric]) => {
+          metric.landingVisitors?.forEach(visitor => visitors.add(visitor));
+          result.landingViews += metric.landingViews || 0;
+          result.buttonClicks += metric.buttonClicks || 0;
+          result.downloads += metric.downloads || 0;
+          result.installs += metric.installs || 0;
+          result.launches += metric.launches || 0;
+          result.dau += metric.dau || 0;
+          result.newUsers += metric.newUsers || 0;
+          result.retention1Users += metric.retention1Users || 0;
+          result.retention3Users += metric.retention3Users || 0;
+          result.retention7Users += metric.retention7Users || 0;
+          if(metric.retention1Rate!==null)result.retention1Available=true;
+          if(metric.retention3Rate!==null)result.retention3Available=true;
+          if(metric.retention7Rate!==null)result.retention7Available=true;
+          return result;
+        },
+        {landingViews:0,buttonClicks:0,downloads:0,installs:0,launches:0,dau:0,newUsers:0,retention1Users:0,retention3Users:0,retention7Users:0,retention1Available:false,retention3Available:false,retention7Available:false},
+      );
+      const packageName = appPackages.packages.find(item=>item.key===packageKey)?.name || packageKey;
+      const selectedChannel = appPackageChannel === "NATURAL"
+        ? "自然流量"
+        : appPackages.channels.find(channel=>channel.channelCode===appPackageChannel)?.name;
+      const rate=(users:number,available:boolean)=>available&&totals.newUsers?Number((users/totals.newUsers*100).toFixed(2)):null;
+      return [{day,packageKey,packageName,channelName:appPackageChannel ? `${selectedChannel||appPackageChannel}（${appPackageChannel}）` : "全部渠道",visitors:visitors.size,...totals,retention1Rate:rate(totals.retention1Users,totals.retention1Available),retention3Rate:rate(totals.retention3Users,totals.retention3Available),retention7Rate:rate(totals.retention7Users,totals.retention7Available)}];
+    }),
+  ) || [];
+
   return (
-    <div className="nav-admin-shell">
+    <div className={`nav-admin-shell ${activePage==='overview'&&reportingOverview?'v2-overview':''}`}>
       <header>
         <div>
           <b>5K 导航后台</b>
@@ -680,29 +778,53 @@ export default function AdminPage() {
       </header>
       <main>
         {notice && <div className="nav-admin-banner">{notice}</div>}
-        <nav className="nav-admin-menu">
-          {(
-            [
-              ["overview", "数据总览"],
-              ["traffic", "流量与留存"],
-              ["icons", "数据统计"],
-              ["agents", "代理与渠道"],
-              ["dating", "交友管理"],
-              ["content", "导航内容"],
-              ["banners", "Banner管理"],
-              ["popups", "首屏弹窗"],
-              ["site", "站点配置"],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              className={activePage === id ? "active" : ""}
-              onClick={() => setActivePage(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
+        {creativePickerType&&<CreativePicker
+          type={creativePickerType}
+          targetCategoryId={creativePickerType==='icon'?(activeCategoryId||dashboard.categories[0]?.id):undefined}
+          selectedCreativeIds={creativePickerType==='icon'?((dashboard.categories.find(item=>item.id===(activeCategoryId||dashboard.categories[0]?.id))?.links||[]).map(item=>item.id.startsWith('ad-')?item.id.slice(3):'').filter(Boolean)):creativePickerType==='floating'?(config.floatingAds||[]).map(item=>item.id.startsWith('ad-')?item.id.slice(3):'').filter(Boolean):[]}
+          onClose={()=>setCreativePickerType(null)}
+          onNotice={setNotice}
+          onApplied={load}
+        />}
+        <AdminMenu activePage={activePage} onChange={setActivePage} />
+        {(["overview","daily","traffic","icons"] as string[]).includes(activePage)&&<section className="nav-report-filters"><div className="nav-report-filter-title"><b>统一数据筛选</b><span>{reportingMeta?'V2 聚合数据':'兼容统计数据'}</span></div><label>开始日期<input type="date" value={reportFilter.from} onChange={event=>setReportFilter(value=>({...value,from:event.target.value}))}/></label><label>结束日期<input type="date" value={reportFilter.to} onChange={event=>setReportFilter(value=>({...value,to:event.target.value}))}/></label><label>站点<select value={reportFilter.siteId} onChange={event=>setReportFilter(value=>({...value,siteId:event.target.value}))}><option value="">全部站点</option>{reportingMeta?.sites.map(site=><option key={site.id} value={site.id}>{site.name}</option>)}</select></label><label>导航渠道<select value={reportFilter.channelId} onChange={event=>{const id=event.target.value,code=reportingMeta?.channels.find(item=>item.id===id)?.code||'';setReportFilter(value=>({...value,channelId:id}));setDashboardChannel(code==='NATURAL'?'natural':code);setDailyPage(1);setSourcePage(1);setSearchKeywordPage(1);}}><option value="">全部渠道</option>{reportingMeta?.channels.map(channel=><option key={channel.id} value={channel.id}>{channel.name}（{channel.code}）</option>)}</select></label><label>终端<select value={reportFilter.platform} onChange={event=>setReportFilter(value=>({...value,platform:event.target.value}))}><option value="all">全部终端</option><option value="web_desktop">PC 网页</option><option value="web_mobile">手机网页</option><option value="android">Android</option><option value="ios">iOS</option><option value="unknown">未识别设备</option></select></label><label>归因口径<select value={reportFilter.attribution} onChange={event=>setReportFilter(value=>({...value,attribution:event.target.value as 'first'|'last'}))}><option value="last">最近渠道</option><option value="first">首次渠道</option></select></label></section>}
+        {activePage==='overview'&&rolloutStatus&&<section className="nav-rollout-status"><div><b>统计系统灰度</b><span>当前：{rolloutStatus.mode.toUpperCase()} · 已对账 {rolloutStatus.reconciledDays}/{rolloutStatus.requiredDays} 天 · 异常 {rolloutStatus.failures}</span></div><div className={rolloutStatus.qualified?'qualified':'waiting'}>{rolloutStatus.qualified?'已满足切换条件':'尚未满足全量切换条件'}</div><div className="nav-rollout-actions">{(['legacy','shadow','canary','v2'] as const).map(mode=><button key={mode} className={rolloutStatus.mode===mode?'active':''} disabled={(mode==='canary'||mode==='v2')&&!rolloutStatus.qualified} onClick={async()=>{const reason=window.prompt(`切换到 ${mode.toUpperCase()} 的原因`)??'';if(!reason)return;try{const next=await updateRolloutStatus(mode,mode==='canary'?10:100,reason);setRolloutStatus(next);setNotice('灰度状态已更新');await load();}catch(error){setNotice((error as Error).message);}}}>{mode==='legacy'?'旧系统':mode==='shadow'?'影子对账':mode==='canary'?'10% 灰度':'全量 V2'}</button>)}</div></section>}
+        {activePage === "ads" && <>
+          <div className="nav-admin-title-row"><div><h2>广告投放中心</h2><p>产品、素材、广告位、投放计划和数据分析统一管理。</p></div><button onClick={()=>void loadAdCenter()}>刷新数据</button></div>
+          <div className="nav-stat-tabs">{([['overview','投放总览'],['products','产品管理'],['creatives','素材管理'],['placements','站点与广告位'],['deliveries','投放计划'],['analytics','数据分析']] as const).map(([id,label])=><button key={id} className={adTab===id?'active':''} onClick={()=>setAdTab(id)}>{label}</button>)}</div>
+          {!adCenter?<section className="nav-admin-card">广告中心加载中...</section>:<>
+            {adTab==='overview'&&<><section className="nav-admin-stats">{[['今日展示',adCenter.overview.today.impressions],['今日独立展示',adCenter.overview.today.uniqueImpressions],['今日点击',adCenter.overview.today.clicks],['今日点击率',`${adCenter.overview.today.ctr.toFixed(2)}%`],['活跃产品',adCenter.overview.activeProducts],['活跃投放',adCenter.overview.activeDeliveries]].map(([label,value])=><article key={label}><span>{label}</span><strong>{value}</strong></article>)}</section><section className="nav-admin-card"><h2>累计投放数据</h2><div className="nav-ad-summary">{[['广告请求',adCenter.overview.total.requests],['成功填充',adCenter.overview.total.fills],['填充率',`${adCenter.overview.total.fillRate.toFixed(2)}%`],['展示',adCenter.overview.total.impressions],['点击',adCenter.overview.total.clicks],['转化',adCenter.overview.total.conversions],['点击率',`${adCenter.overview.total.ctr.toFixed(2)}%`],['转化率',`${adCenter.overview.total.conversionRate.toFixed(2)}%`]].map(([label,value])=><div key={label}><span>{label}</span><b>{value}</b></div>)}</div></section></>}
+            {adTab==='products'&&<section className="nav-admin-card"><div className="nav-ad-head"><h2>产品管理</h2><button className="nav-admin-primary" onClick={()=>setAdEditor({kind:'product',value:{name:'',category:'',logo:'',targetUrl:'',description:'',owner:'',status:'active'}})}>添加产品</button></div><div className="nav-ad-table"><div className="head"><span>产品</span><span>分类</span><span>负责人</span><span>状态</span><span>操作</span></div>{adCenter.products.map(product=><div key={product.id}><span className="nav-ad-identity">{product.logo?<img src={product.logo}/>:<i/>}<b>{product.name}</b></span><span>{product.category||'—'}</span><span>{product.owner||'—'}</span><span>{product.status==='active'?'启用':'关闭'}</span><span className="actions"><button onClick={()=>setAdEditor({kind:'product',value:product})}>编辑</button><button onClick={async()=>{if(!confirm('确定删除这个产品？'))return;try{await deleteAdCenterRecord('products',product.id);setNotice('产品已删除');await loadAdCenter();}catch(error){setNotice((error as Error).message);}}}>删除</button></span></div>)}</div></section>}
+            {adTab==='creatives'&&<section className="nav-admin-card"><div className="nav-ad-head"><h2>广告素材</h2><button className="nav-admin-primary" disabled={!adCenter.products.length} onClick={()=>setAdEditor({kind:'creative',value:{productId:adCenter.products[0]?.id||'',name:'',type:'icon',image:'',title:'',description:'',buttonText:'立即查看',targetUrl:'',status:'active'}})}>添加素材</button></div>{!adCenter.products.length&&<p className="nav-ad-hint">请先添加产品，再创建广告素材。</p>}<div className="nav-ad-table"><div className="head"><span>素材</span><span>产品</span><span>类型</span><span>状态</span><span>操作</span></div>{adCenter.creatives.map(creative=><div key={creative.id}><span className="nav-ad-identity">{creative.image?<img src={creative.image}/>:<i/>}<b>{creative.name}</b></span><span>{adCenter.products.find(item=>item.id===creative.productId)?.name||'未知产品'}</span><span>{{icon:'图标',banner:'Banner',popup:'弹窗',feed:'信息流'}[creative.type]}</span><span>{creative.status==='active'?'启用':'关闭'}</span><span className="actions"><button onClick={()=>setAdEditor({kind:'creative',value:creative})}>编辑</button><button onClick={async()=>{if(!confirm('确定删除这个素材？'))return;try{await deleteAdCenterRecord('creatives',creative.id);setNotice('素材已删除');await loadAdCenter();}catch(error){setNotice((error as Error).message);}}}>删除</button></span></div>)}</div></section>}
+            {adTab==='placements'&&<section className="nav-admin-card"><h2>站点与广告位</h2>{adCenter.sites.map(site=><div className="nav-ad-site" key={site.id}><div><b>{site.name}</b><small>{site.domain}</small></div><div className="nav-ad-placement-grid">{adCenter.placements.filter(item=>item.siteId===site.id).map(placement=><article key={placement.id}><div><b>{placement.name}</b><code>{placement.code}</code></div><p>{placement.page} · {placement.recommendedSize} · {placement.allowedTypes.join('/')}</p><div><span>{placement.strategy==='fixed'?'固定排序':placement.strategy==='random'?'随机':'权重分配'}</span><button onClick={async()=>{try{await saveAdCenterRecord('placements',{...placement,enabled:!placement.enabled},placement.id);setNotice('广告位状态已更新');await loadAdCenter();}catch(error){setNotice((error as Error).message);}}}>{placement.enabled?'已启用':'已关闭'}</button></div></article>)}</div></div>)}</section>}
+            {adTab==='deliveries'&&<section className="nav-admin-card"><div className="nav-ad-head"><h2>投放计划</h2><button className="nav-admin-primary" disabled={!adCenter.creatives.length} onClick={()=>{const creative=adCenter.creatives[0];setAdEditor({kind:'delivery',value:{name:'',productId:creative?.productId||'',creativeId:creative?.id||'',placementId:adCenter.placements.find(item=>item.allowedTypes.includes(creative?.type||'icon'))?.id||'',status:'draft',startAt:'',endAt:'',channels:[],devices:['all'],weight:100,dailyImpressionLimit:0,userDailyFrequency:0}})}}>新建投放</button></div><div className="nav-ad-deliveries">{adCenter.deliveries.map(delivery=><article key={delivery.id}><div><b>{delivery.name}</b><small>{adCenter.products.find(item=>item.id===delivery.productId)?.name} · {adCenter.placements.find(item=>item.id===delivery.placementId)?.name}</small></div><span className={`status ${delivery.status}`}>{delivery.status==='active'?'投放中':delivery.status==='paused'?'已暂停':delivery.status==='ended'?'已结束':'草稿'}</span><span>权重 {delivery.weight}</span><span className="actions"><button onClick={()=>setAdEditor({kind:'delivery',value:{...delivery,startAt:delivery.startAt?delivery.startAt.slice(0,16):'',endAt:delivery.endAt?delivery.endAt.slice(0,16):''}})}>编辑</button><button onClick={async()=>{if(!confirm('确定删除投放计划？'))return;try{await deleteAdCenterRecord('deliveries',delivery.id);setNotice('投放计划已删除');await loadAdCenter();}catch(error){setNotice((error as Error).message);}}}>删除</button></span></article>)}</div></section>}
+            {adTab==='analytics'&&<section className="nav-admin-card"><h2>广告数据分析</h2><div className="nav-stat-tabs nav-ad-analysis-tabs"><button>产品分析</button><button>素材分析</button><button>广告位分析</button></div>{[['产品',adCenter.productStats],['素材',adCenter.creativeStats],['广告位',adCenter.placementStats]].map(([title,raw])=><div className="nav-ad-analysis" key={title as string}><h3>{title as string}</h3><div className="nav-ad-analysis-table"><div className="head"><span>名称</span><span>展示</span><span>独立展示</span><span>点击</span><span>独立点击</span><span>点击率</span><span>转化</span></div>{(raw as AdCenterData['productStats']).map(item=><div key={item.id}><b>{item.name}</b><span>{item.impressions}</span><span>{item.uniqueImpressions}</span><span>{item.clicks}</span><span>{item.uniqueClicks}</span><b>{item.ctr.toFixed(2)}%</b><span>{item.conversions}</span></div>)}</div></div>)}</section>}
+          </>}
+          {adEditor&&adCenter&&<div className="nav-news-editor-backdrop"><section className="nav-news-editor nav-ad-editor"><div className="nav-news-editor-head"><h2>{adEditor.value.id?'编辑':'新增'}{adEditor.kind==='product'?'产品':adEditor.kind==='creative'?'素材':'投放计划'}</h2><button onClick={()=>setAdEditor(null)}>关闭</button></div><div className="nav-news-form">
+            {adEditor.kind==='product'&&<>{([['产品名称','name'],['产品分类','category'],['默认跳转地址','targetUrl'],['负责人','owner']] as const).map(([label,key])=><label key={key}>{label}<input value={String((adEditor.value as Partial<AdProduct>)[key]||'')} onChange={event=>setAdEditor(current=>current?{...current,value:{...current.value,[key]:event.target.value}}:current)}/></label>)}<label className="wide">产品描述<textarea value={(adEditor.value as Partial<AdProduct>).description||''} onChange={event=>setAdEditor(current=>current?{...current,value:{...current.value,description:event.target.value}}:current)}/></label><label>状态<select value={(adEditor.value as Partial<AdProduct>).status||'active'} onChange={event=>setAdEditor(current=>current?{...current,value:{...current.value,status:event.target.value}}:current)}><option value="active">启用</option><option value="disabled">关闭</option></select></label></>}
+            {adEditor.kind==='creative'&&<><label>所属产品<select value={(adEditor.value as Partial<AdCreative>).productId||''} onChange={event=>setAdEditor(current=>current?{...current,value:{...current.value,productId:event.target.value}}:current)}>{adCenter.products.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>素材名称<input value={(adEditor.value as Partial<AdCreative>).name||''} onChange={event=>setAdEditor(current=>current?{...current,value:{...current.value,name:event.target.value}}:current)}/></label><label>素材类型<select value={(adEditor.value as Partial<AdCreative>).type||'icon'} onChange={event=>setAdEditor(current=>current?{...current,value:{...current.value,type:event.target.value}}:current)}><option value="icon">图标</option><option value="banner">Banner</option><option value="popup">弹窗</option><option value="feed">信息流</option></select></label><label>标题<input value={(adEditor.value as Partial<AdCreative>).title||''} onChange={event=>setAdEditor(current=>current?{...current,value:{...current.value,title:event.target.value}}:current)}/></label><label className="wide">素材图片<div className="nav-news-cover-input"><input value={(adEditor.value as Partial<AdCreative>).image||''} readOnly/><label className="upload">上传图片<input type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4" onChange={async event=>{const file=event.target.files?.[0];if(!file)return;try{setBusy(true);const result=await uploadAdminImage(file,undefined,'ad');setAdEditor(current=>current?{...current,value:{...current.value,image:result.url}}:current);setNotice('素材上传成功');}catch(error){setNotice((error as Error).message);}finally{setBusy(false);event.target.value='';}}}/></label></div></label><label className="wide">描述<textarea value={(adEditor.value as Partial<AdCreative>).description||''} onChange={event=>setAdEditor(current=>current?{...current,value:{...current.value,description:event.target.value}}:current)}/></label><label>按钮文字<input value={(adEditor.value as Partial<AdCreative>).buttonText||''} onChange={event=>setAdEditor(current=>current?{...current,value:{...current.value,buttonText:event.target.value}}:current)}/></label><label>独立跳转地址（可空）<input value={(adEditor.value as Partial<AdCreative>).targetUrl||''} onChange={event=>setAdEditor(current=>current?{...current,value:{...current.value,targetUrl:event.target.value}}:current)}/></label><label>状态<select value={(adEditor.value as Partial<AdCreative>).status||'active'} onChange={event=>setAdEditor(current=>current?{...current,value:{...current.value,status:event.target.value}}:current)}><option value="active">启用</option><option value="disabled">关闭</option></select></label></>}
+            {adEditor.kind==='delivery'&&<><label>计划名称<input value={(adEditor.value as Partial<AdDelivery>).name||''} onChange={event=>setAdEditor(current=>current?{...current,value:{...current.value,name:event.target.value}}:current)}/></label><label>广告素材<select value={(adEditor.value as Partial<AdDelivery>).creativeId||''} onChange={event=>{const creative=adCenter.creatives.find(item=>item.id===event.target.value);setAdEditor(current=>current?{...current,value:{...current.value,creativeId:event.target.value,productId:creative?.productId||''}}:current)}}>{adCenter.creatives.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>投放广告位<select value={(adEditor.value as Partial<AdDelivery>).placementId||''} onChange={event=>setAdEditor(current=>current?{...current,value:{...current.value,placementId:event.target.value}}:current)}>{adCenter.placements.filter(item=>{const creative=adCenter.creatives.find(value=>value.id===(adEditor.value as Partial<AdDelivery>).creativeId);return creative&&item.allowedTypes.includes(creative.type)}).map(item=><option key={item.id} value={item.id}>{adCenter.sites.find(site=>site.id===item.siteId)?.name} / {item.name}</option>)}</select></label><label>状态<select value={(adEditor.value as Partial<AdDelivery>).status||'draft'} onChange={event=>setAdEditor(current=>current?{...current,value:{...current.value,status:event.target.value}}:current)}><option value="draft">草稿</option><option value="active">立即投放</option><option value="paused">暂停</option><option value="ended">结束</option></select></label><label>开始时间<input type="datetime-local" value={(adEditor.value as Partial<AdDelivery>).startAt||''} onChange={event=>setAdEditor(current=>current?{...current,value:{...current.value,startAt:event.target.value}}:current)}/></label><label>结束时间<input type="datetime-local" value={(adEditor.value as Partial<AdDelivery>).endAt||''} onChange={event=>setAdEditor(current=>current?{...current,value:{...current.value,endAt:event.target.value}}:current)}/></label><label>流量权重<input type="number" min="1" max="10000" value={(adEditor.value as Partial<AdDelivery>).weight||100} onChange={event=>setAdEditor(current=>current?{...current,value:{...current.value,weight:Number(event.target.value)}}:current)}/></label><label>每日展示上限（0不限）<input type="number" min="0" value={(adEditor.value as Partial<AdDelivery>).dailyImpressionLimit||0} onChange={event=>setAdEditor(current=>current?{...current,value:{...current.value,dailyImpressionLimit:Number(event.target.value)}}:current)}/></label><label>单用户每日频控（0不限）<input type="number" min="0" value={(adEditor.value as Partial<AdDelivery>).userDailyFrequency||0} onChange={event=>setAdEditor(current=>current?{...current,value:{...current.value,userDailyFrequency:Number(event.target.value)}}:current)}/></label><label>设备<select value={(adEditor.value as Partial<AdDelivery>).devices?.[0]||'all'} onChange={event=>setAdEditor(current=>current?{...current,value:{...current.value,devices:[event.target.value]}}:current)}><option value="all">全部设备</option><option value="mobile">手机</option><option value="pc">PC</option><option value="tablet">平板</option></select></label><label className="wide">渠道号（逗号分隔，空为全部）<input value={((adEditor.value as Partial<AdDelivery>).channels||[]).join(',')} onChange={event=>setAdEditor(current=>current?{...current,value:{...current.value,channels:event.target.value.split(/[,，]/).map(value=>value.trim().toUpperCase()).filter(Boolean)}}:current)}/></label></>}
+          </div><div className="nav-news-editor-footer"><button onClick={()=>setAdEditor(null)}>取消</button><button className="nav-admin-primary" disabled={busy} onClick={()=>void saveAdEditor()}>{busy?'保存中...':'保存'}</button></div></section></div>}
+        </>}
+        {activePage === "news" && <>
+          <div className="nav-admin-title-row"><div><h2>新闻管理</h2><p>管理新闻分类、草稿、定时发布和正式文章。</p></div><button className="nav-admin-primary" onClick={()=>setNewsEditor(emptyNewsArticle())}>新增文章</button></div>
+          {newsLoading&&!newsData?<section className="nav-admin-card">新闻数据加载中...</section>:newsData&&<div className="nav-news-layout">
+            <section className="nav-admin-card nav-news-sidebar"><h2>新闻分类</h2><div className="nav-news-category-add"><input placeholder="分类名称" value={newNewsCategory.name} onChange={event=>setNewNewsCategory(value=>({...value,name:event.target.value}))}/><input placeholder="英文标识，如 hot-news" value={newNewsCategory.slug} onChange={event=>setNewNewsCategory(value=>({...value,slug:event.target.value.toLowerCase().replace(/[^a-z0-9-]/g,'')}))}/><button onClick={async()=>{try{await createNewsCategory({name:newNewsCategory.name,slug:newNewsCategory.slug,enabled:true,sort:newsData.categories.length});setNewNewsCategory({name:'',slug:''});setNotice('分类添加成功');await loadNews();}catch(error){setNotice((error as Error).message);}}}>添加分类</button></div>
+              <div className="nav-news-categories">{newsData.categories.map(category=><article key={category.id}><div><b>{category.name}</b><small>{category.slug}</small></div><button onClick={async()=>{try{await updateNewsCategory({...category,enabled:!category.enabled});await loadNews();}catch(error){setNotice((error as Error).message);}}}>{category.enabled?'已启用':'已关闭'}</button><button className="danger" onClick={async()=>{if(!confirm(`确定删除分类“${category.name}”？`))return;try{await deleteNewsCategory(category.id);setNotice('分类已删除');await loadNews();}catch(error){setNotice((error as Error).message);}}}>删除</button></article>)}</div>
+            </section>
+            <section className="nav-admin-card nav-news-list"><div className="nav-news-list-head"><h2>文章列表</h2><button onClick={()=>void loadNews()}>刷新</button></div>{newsData.articles.length===0?<p className="nav-news-empty">还没有文章，点击“新增文章”开始创建。</p>:newsData.articles.map(article=><article key={article.id}><div className="nav-news-cover">{article.cover?<img src={article.cover} alt=""/>:<span>无封面</span>}</div><div className="nav-news-main"><b>{article.title}</b><p>{article.summary||'暂无摘要'}</p><small>{article.source} · {article.status==='published'?'已发布':article.status==='scheduled'?'定时发布':article.status==='offline'?'已下线':'草稿'} · {article.viewCount} 阅读</small></div><div className="nav-news-actions"><button onClick={()=>setNewsEditor({...article,scheduledAt:article.scheduledAt?article.scheduledAt.slice(0,16):''})}>编辑</button><button className="danger" onClick={async()=>{if(!confirm('确定删除这篇文章？'))return;try{await deleteNewsArticle(article.id);setNotice('文章已删除');if(newsEditor?.id===article.id)setNewsEditor(null);await loadNews();}catch(error){setNotice((error as Error).message);}}}>删除</button></div></article>)}</section>
+          </div>}
+          {newsEditor&&<div className="nav-news-editor-backdrop"><section className="nav-news-editor"><div className="nav-news-editor-head"><div><h2>{newsEditor.id?'编辑文章':'新增文章'}</h2><p>正文支持基础 HTML，发布前服务端会过滤危险脚本。</p></div><button onClick={()=>setNewsEditor(null)}>关闭</button></div><div className="nav-news-form">
+            <label className="wide">标题<input value={newsEditor.title||''} onChange={event=>setNewsEditor(value=>({...value,title:event.target.value,slug:value?.id?value.slug:event.target.value.trim().toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'').slice(0,160)}))}/></label>
+            <label>文章路径<input value={newsEditor.slug||''} onChange={event=>setNewsEditor(value=>({...value,slug:event.target.value.toLowerCase().replace(/[^a-z0-9-]/g,'')}))}/></label><label>来源<input value={newsEditor.source||''} onChange={event=>setNewsEditor(value=>({...value,source:event.target.value}))}/></label>
+            <label>分类<select value={newsEditor.categoryId||''} onChange={event=>setNewsEditor(value=>({...value,categoryId:event.target.value}))}><option value="">未分类</option>{newsData?.categories.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>标签（逗号分隔）<input value={(newsEditor.tags||[]).join(',')} onChange={event=>setNewsEditor(value=>({...value,tags:event.target.value.split(/[,，]/).map(item=>item.trim()).filter(Boolean)}))}/></label>
+            <label className="wide">摘要<textarea rows={3} value={newsEditor.summary||''} onChange={event=>setNewsEditor(value=>({...value,summary:event.target.value}))}/></label>
+            <label className="wide">封面<div className="nav-news-cover-input"><input value={newsEditor.cover||''} readOnly/><label className="upload">上传封面<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={async event=>{const file=event.target.files?.[0];if(!file)return;try{setBusy(true);const result=await uploadAdminImage(file,undefined,'news');setNewsEditor(value=>({...value,cover:result.url}));setNotice('封面上传成功');}catch(error){setNotice((error as Error).message);}finally{setBusy(false);event.target.value='';}}}/></label></div></label>
+            <label className="wide">正文 HTML<textarea className="nav-news-content" value={newsEditor.content||''} onChange={event=>setNewsEditor(value=>({...value,content:event.target.value}))}/></label>
+            <label>发布状态<select value={newsEditor.status||'draft'} onChange={event=>setNewsEditor(value=>({...value,status:event.target.value as AdminNewsArticle['status']}))}><option value="draft">草稿</option><option value="published">立即发布</option><option value="scheduled">定时发布</option><option value="offline">下线</option></select></label>{newsEditor.status==='scheduled'&&<label>发布时间<input type="datetime-local" value={newsEditor.scheduledAt||''} onChange={event=>setNewsEditor(value=>({...value,scheduledAt:event.target.value}))}/></label>}
+            <label className="nav-news-check"><input type="checkbox" checked={Boolean(newsEditor.featured)} onChange={event=>setNewsEditor(value=>({...value,featured:event.target.checked}))}/>首页推荐</label><label className="nav-news-check"><input type="checkbox" checked={Boolean(newsEditor.hot)} onChange={event=>setNewsEditor(value=>({...value,hot:event.target.checked}))}/>热门标识</label>
+          </div><div className="nav-news-editor-footer"><button onClick={()=>setNewsEditor(null)}>取消</button><button className="nav-admin-primary" disabled={busy} onClick={()=>void submitNewsArticle()}>{busy?'保存中...':'保存文章'}</button></div></section></div>}
+        </>}
         {activePage === "overview" && (
           <>
             <div className="nav-admin-title-row">
@@ -711,77 +833,88 @@ export default function AdminPage() {
             </div>
             <section className="nav-admin-stats">
               <article>
-                <span>独立 IP</span>
-                <strong>{dashboard.traffic.today.uniqueIps}</strong>
-                <small>{comparedWithYesterday(dashboard.traffic.today.uniqueIps,dashboard.traffic.yesterday.uniqueIps)}</small>
+                <span>筛选范围独立 IP</span>
+                <strong>{reportingOverview?.summary.uniqueIps??0}</strong>
+                <small>{reportFilter.from} 至 {reportFilter.to} · V2 哈希去重</small>
               </article>
               <article>
-                <span>今日访问 PV</span>
-                <strong>{dashboard.traffic.today.pv}</strong>
-                <small>{comparedWithYesterday(dashboard.traffic.today.pv,dashboard.traffic.yesterday.pv)}</small>
+                <span>{reportingOverview?'筛选范围 PV':'今日访问 PV'}</span>
+                <strong>{reportingOverview?.summary.pv??dashboard.traffic.today.pv}</strong>
+                <small>{reportingOverview?`${reportFilter.from} 至 ${reportFilter.to}`:comparedWithYesterday(dashboard.traffic.today.pv,dashboard.traffic.yesterday.pv)}</small>
               </article>
               <article>
-                <span>今日独立 UV</span>
-                <strong>{dashboard.traffic.today.uv}</strong>
-                <small>{comparedWithYesterday(dashboard.traffic.today.uv,dashboard.traffic.yesterday.uv)}</small>
+                <span>{reportingOverview?'筛选范围 UV':'今日独立 UV'}</span>
+                <strong>{reportingOverview?.summary.uv??dashboard.traffic.today.uv}</strong>
+                <small>{reportingOverview?`新增访客 ${reportingOverview.summary.newVisitors}`:comparedWithYesterday(dashboard.traffic.today.uv,dashboard.traffic.yesterday.uv)}</small>
               </article>
               <article>
-                <span>今日会话</span>
-                <strong>{dashboard.traffic.today.sessions}</strong>
-                <small>{comparedWithYesterday(dashboard.traffic.today.sessions,dashboard.traffic.yesterday.sessions)}</small>
+                <span>{reportingOverview?'筛选范围会话':'今日会话'}</span>
+                <strong>{reportingOverview?.summary.sessions??dashboard.traffic.today.sessions}</strong>
+                <small>{reportingOverview?`搜索 ${reportingOverview.summary.searches}`:comparedWithYesterday(dashboard.traffic.today.sessions,dashboard.traffic.yesterday.sessions)}</small>
               </article>
               <article>
-                <span>今日图标展示</span>
-                <strong>{dashboard.traffic.today.impressions}</strong>
-                <small>{comparedWithYesterday(dashboard.traffic.today.impressions,dashboard.traffic.yesterday.impressions)}</small>
+                <span>{reportingOverview?'筛选范围展示':'今日图标展示'}</span>
+                <strong>{reportingOverview?.summary.impressions??dashboard.traffic.today.impressions}</strong>
+                <small>{reportingOverview?`下载 ${reportingOverview.summary.downloads}`:comparedWithYesterday(dashboard.traffic.today.impressions,dashboard.traffic.yesterday.impressions)}</small>
               </article>
               <article>
-                <span>今日图标点击</span>
-                <strong>{dashboard.traffic.today.clicks}</strong>
-                <small>{comparedWithYesterday(dashboard.traffic.today.clicks,dashboard.traffic.yesterday.clicks)}</small>
+                <span>{reportingOverview?'筛选范围点击':'今日图标点击'}</span>
+                <strong>{reportingOverview?.summary.clicks??dashboard.traffic.today.clicks}</strong>
+                <small>{reportingOverview?`安装 ${reportingOverview.summary.installs}`:comparedWithYesterday(dashboard.traffic.today.clicks,dashboard.traffic.yesterday.clicks)}</small>
               </article>
               <article>
-                <span>今日点击率</span>
-                <strong>{dashboard.traffic.today.impressions ? (dashboard.traffic.today.clicks/dashboard.traffic.today.impressions*100).toFixed(2) : "0.00"}%</strong>
-                <small>昨日 {dashboard.traffic.yesterday.impressions ? (dashboard.traffic.yesterday.clicks/dashboard.traffic.yesterday.impressions*100).toFixed(2) : "0.00"}%</small>
+                <span>{reportingOverview?'筛选范围点击率':'今日点击率'}</span>
+                <strong>{reportingOverview?(reportingOverview.summary.impressions?reportingOverview.summary.clicks/reportingOverview.summary.impressions*100:0).toFixed(2):(dashboard.traffic.today.impressions ? (dashboard.traffic.today.clicks/dashboard.traffic.today.impressions*100).toFixed(2) : "0.00")}%</strong>
+                <small>{reportingOverview?`错误 ${reportingOverview.summary.errors}`:`昨日 ${dashboard.traffic.yesterday.impressions ? (dashboard.traffic.yesterday.clicks/dashboard.traffic.yesterday.impressions*100).toFixed(2) : "0.00"}%`}</small>
               </article>
+            </section>
+            <section className="nav-admin-card nav-arrival-funnel">
+              <div className="nav-arrival-funnel-title"><div><h2>导航到达漏斗</h2><p>异步统计外层页面决定跳转、浏览器到达导航域名，以及导航内容渲染完成的用户数量。</p></div><code>{navigationFunnel?.targetOrigin||'当前导航域名'}</code></div>
+              {navigationFunnel?<div className="nav-arrival-funnel-grid">
+                <article><span>① 跳转导航</span><strong>{navigationFunnel.summary.attempted}</strong><small>外层代码已决定加载导航</small></article>
+                <i>→</i>
+                <article><span>② 到达域名</span><strong>{navigationFunnel.summary.arrived}</strong><small>到达率 {navigationFunnel.summary.arrivalRate.toFixed(2)}%</small></article>
+                <i>→</i>
+                <article><span>③ 页面完成</span><strong>{navigationFunnel.summary.loaded}</strong><small>到达后加载率 {navigationFunnel.summary.loadRate.toFixed(2)}%</small></article>
+                <article className="summary"><span>全链路完成率</span><strong>{navigationFunnel.summary.completionRate.toFixed(2)}%</strong><small>{reportFilter.from} 至 {reportFilter.to}</small></article>
+              </div>:<div className="nav-admin-empty">漏斗服务暂时没有返回数据</div>}
+            </section>
+            <section className="nav-admin-card nav-environment-card">
+              <div className="nav-environment-title"><div><h2>访问环境</h2><p>按今日独立访客统计，不保存完整 User-Agent 或设备指纹。</p></div><strong>{dashboard.traffic.environment.sampleSize}<small> 个样本</small></strong></div>
+              <div className="nav-environment-grid">
+                {([
+                  ["设备类型",dashboard.traffic.environment.devices],
+                  ["浏览器",dashboard.traffic.environment.browsers],
+                  ["操作系统",dashboard.traffic.environment.operatingSystems],
+                  ["屏幕宽度",dashboard.traffic.environment.screens],
+                  ["网络类型",dashboard.traffic.environment.networks],
+                  ["语言",dashboard.traffic.environment.languages],
+                  ["运行模式",dashboard.traffic.environment.displayModes],
+                ] as const).map(([title,items])=><article key={title}>
+                  <h3>{title}</h3>
+                  {items.length===0?<p className="nav-environment-empty">暂无数据，新访问产生后自动显示</p>:items.slice(0,6).map(item=><div className="nav-environment-row" key={item.name}>
+                    <div><span>{item.name}</span><b>{item.count} · {item.percent.toFixed(1)}%</b></div>
+                    <i><em style={{width:`${item.percent}%`}}/></i>
+                  </div>)}
+                </article>)}
+              </div>
+            </section>
+            <section className="nav-admin-card">
+              <h2>来源站点与 IP</h2>
+              <p>原始 IP 仅在管理员接口中保存和访问；统计去重仍使用不可逆哈希，为后续国家/地区解析预留。</p>
+              <div className="nav-source-table"><div className="head"><span>来源站点完整路径</span><span>PV</span><span>UV</span><span>独立 IP</span><span>图标点击</span></div>{pagedSources.map(item=><div key={item.site}>{/^https?:\/\//i.test(item.site)?<a className="nav-source-url" href={item.site} target="_blank" rel="noreferrer" title={item.site}>{item.site}</a>:<b className="nav-source-url">{item.site}</b>}<span>{item.pv}</span><span>{item.uv}</span><span>{item.uniqueIps}</span><b>{item.clicks}</b></div>)}{!dashboard.traffic.sources.length&&<div className="nav-admin-empty">暂无来源数据，新访问产生后自动显示</div>}</div>
+              {dashboard.traffic.sources.length>20&&<div className="nav-icon-pagination"><button disabled={currentSourcePage<=1} onClick={()=>setSourcePage(page=>Math.max(1,page-1))}>上一页</button><span>{currentSourcePage} / {sourcePageCount}（共 {dashboard.traffic.sources.length} 条）</span><button disabled={currentSourcePage>=sourcePageCount} onClick={()=>setSourcePage(page=>Math.min(sourcePageCount,page+1))}>下一页</button></div>}
+            </section>
+            <section className="nav-admin-card">
+              <h2>搜索词用户行为</h2>
+              <p>统计 iframe 参数、完整来源地址或父页面 postMessage 提供的搜索词，并关联用户点击的站点。</p>
+              <div className="nav-search-keyword-table"><div className="head"><span>搜索词</span><span>PV</span><span>UV</span><span>独立 IP</span><span>点击</span><span>最常点击</span></div>{pagedSearchKeywords.map(item=><div key={item.keyword}><b>{item.keyword}</b><span>{item.pv}</span><span>{item.uv}</span><span>{item.uniqueIps}</span><span>{item.clicks}</span><strong>{item.topTarget}</strong></div>)}{!dashboard.traffic.searchKeywords.length&&<div className="nav-admin-empty">暂无搜索词数据</div>}</div>
+              {dashboard.traffic.searchKeywords.length>20&&<div className="nav-icon-pagination"><button disabled={currentSearchKeywordPage<=1} onClick={()=>setSearchKeywordPage(page=>Math.max(1,page-1))}>上一页</button><span>{currentSearchKeywordPage} / {searchKeywordPageCount}（共 {dashboard.traffic.searchKeywords.length} 条）</span><button disabled={currentSearchKeywordPage>=searchKeywordPageCount} onClick={()=>setSearchKeywordPage(page=>Math.min(searchKeywordPageCount,page+1))}>下一页</button></div>}
             </section>
             <section className="nav-admin-card">
               <h2>实时独立 UV（今天 / 昨天）</h2>
               <p>按小时统计，实线为今天，虚线为昨天；每30秒自动刷新。</p>
               <div style={{height:320}}><Suspense fallback={<div className="nav-chart-loading">图表加载中...</div>}><RealtimeUvChart data={dashboard.traffic.hourlyUv}/></Suspense></div>
-            </section>
-            <section className="nav-admin-card">
-              <h2>每日整体数据</h2>
-              <div className="nav-traffic-table overview-daily">
-                <div className="head">
-                  <span>日期</span>
-                  <span>PV</span>
-                  <span>UV</span>
-                  <span>独立IP</span>
-                  <span>会话</span>
-                  <span>新用户</span>
-                  <span>次日留存</span>
-                  <span>7日留存</span>
-                  <span>点击率</span>
-                </div>
-                <div>
-                  <b>总计</b><b>{dailyTotals.pv}</b><b>{dailyTotals.uv}</b><b>{dailyTotals.uniqueIps}</b><b>{dailyTotals.sessions}</b><b>{dailyTotals.newUsers}</b><span>—</span><span>—</span><b>{dailyTotals.impressions ? (dailyTotals.clicks/dailyTotals.impressions*100).toFixed(2) : "0.00"}%</b>
-                </div>
-                {dashboard.traffic.daily.slice(0, 14).map((item) => (
-                  <div key={item.day}>
-                    <span>{item.day}</span>
-                    <span>{item.pv}</span>
-                    <span>{item.uv}</span>
-                    <span>{item.uniqueIps}</span>
-                    <span>{item.sessions}</span>
-                    <span>{item.newUsers}</span>
-                    <b>{item.retention1.toFixed(2)}%</b>
-                    <b>{item.retention7.toFixed(2)}%</b>
-                    <b>{item.ctr.toFixed(2)}%</b>
-                  </div>
-                ))}
-              </div>
             </section>
             <section className="nav-admin-card">
               <h2>导航页加载性能</h2>
@@ -798,6 +931,26 @@ export default function AdminPage() {
               </div>
             </section>
           </>
+        )}
+        {activePage === "daily" && (
+          <section className="nav-admin-card">
+            <div className="nav-admin-title-row nav-icon-stat-tools">
+              <div><h2>每日整体数据</h2><p>按日期筛选，每页显示 20 条；总计会随筛选范围变化。</p></div>
+              <div>
+                <label>开始日期<input type="date" value={reportFilter.from} max={reportFilter.to} onChange={(event)=>{setReportFilter(value=>({...value,from:event.target.value}));setDailyPage(1);}} /></label>
+                <label>结束日期<input type="date" value={reportFilter.to} min={reportFilter.from} max={beijingDay()} onChange={(event)=>{setReportFilter(value=>({...value,to:event.target.value}));setDailyPage(1);}} /></label>
+                <button onClick={()=>{const today=beijingDay();setReportFilter(value=>({...value,from:today,to:today}));setDailyPage(1);}}>今天</button>
+                <button onClick={()=>{setReportFilter(value=>({...value,from:beijingDay(-29),to:beijingDay()}));setDailyPage(1);}}>近30天</button>
+              </div>
+            </div>
+            <div className="nav-traffic-table overview-daily">
+              <div className="head"><span>日期</span><span>PV</span><span>UV</span><span>独立IP</span><span>会话</span><span>新用户</span><span>次日留存</span><span>7日留存</span><span>图标点击</span><span>点击率</span></div>
+              <div><b>总计</b><b>{dailyTotals.pv}</b><b>{dailyTotals.uv}</b><b>{dailyTotals.uniqueIps}</b><b>{dailyTotals.sessions}</b><b>{dailyTotals.newUsers}</b><span>—</span><span>—</span><b>{dailyTotals.clicks}</b><b>{dailyTotals.impressions ? (dailyTotals.clicks/dailyTotals.impressions*100).toFixed(2) : "0.00"}%</b></div>
+              {pagedDaily.map((item) => <div key={item.day}><span>{item.day}</span><span>{item.pv}</span><span>{item.uv}</span><span>{item.uniqueIps}</span><span>{item.sessions}</span><span>{item.newUsers}</span><b>{item.retention1.toFixed(2)}%</b><b>{item.retention7.toFixed(2)}%</b><b>{item.clicks}</b><b>{item.ctr.toFixed(2)}%</b></div>)}
+              {!pagedDaily.length && <div className="nav-admin-empty">当前日期范围暂无数据</div>}
+            </div>
+            {filteredDaily.length > 20 && <div className="nav-icon-pagination"><button disabled={currentDailyPage<=1} onClick={()=>setDailyPage((page)=>Math.max(1,page-1))}>上一页</button><span>{currentDailyPage} / {dailyPageCount}（共 {filteredDaily.length} 条）</span><button disabled={currentDailyPage>=dailyPageCount} onClick={()=>setDailyPage((page)=>Math.min(dailyPageCount,page+1))}>下一页</button></div>}
+          </section>
         )}
         {activePage === "icons" && <div className="nav-stat-tabs">{([['icons','图标统计'],['profile','交友统计'],['banner','Banner统计'],['popup','首页弹窗统计']] as const).map(([id,label])=><button key={id} className={statsTab===id?'active':''} onClick={()=>setStatsTab(id)}>{label}</button>)}</div>}
         {activePage === "icons" && statsTab === "icons" && (
@@ -1123,6 +1276,7 @@ export default function AdminPage() {
                 <div className="head">
                   <span>代理 / 账号</span>
                   <span>渠道号</span>
+                  <span>渠道链接</span>
                   <span>PV / UV</span>
                   <span>导出点击</span>
                   <span>状态</span>
@@ -1134,6 +1288,10 @@ export default function AdminPage() {
                       <small>{agent.account}</small>
                     </span>
                     <code>{agent.channelCode}</code>
+                    <span className="channel-link-cell">
+                      <a href={agent.promotionUrl} target="_blank" rel="noreferrer" title={agent.promotionUrl}>{agent.promotionUrl}</a>
+                      <button onClick={async()=>{await navigator.clipboard.writeText(agent.promotionUrl);setNotice("渠道链接已复制");}}>复制</button>
+                    </span>
                     <span>
                       {agent.stats.pv} / {agent.stats.uv}
                     </span>
@@ -1155,10 +1313,64 @@ export default function AdminPage() {
             </section>
           </>
         )}
+        {activePage === "packages" && (
+          <>
+            <section className="nav-admin-card nav-app-package-editor">
+              <h2>{appPackageEditor.id?'编辑应用包':'新增应用包'}</h2>
+              <div className="nav-admin-form">
+                <label>包 ID<input placeholder="例如 91mf" value={appPackageEditor.key} onChange={event=>setAppPackageEditor({...appPackageEditor,key:event.target.value.toLowerCase()})}/></label>
+                <label>应用名称<input placeholder="例如 91免费版" value={appPackageEditor.name} onChange={event=>setAppPackageEditor({...appPackageEditor,name:event.target.value})}/></label>
+                <label>Android 包名<input placeholder="cn.example.app" value={appPackageEditor.androidPackage} onChange={event=>setAppPackageEditor({...appPackageEditor,androidPackage:event.target.value})}/></label>
+                <label>iOS 标识<input placeholder="cn.example.app" value={appPackageEditor.iosIdentifier} onChange={event=>setAppPackageEditor({...appPackageEditor,iosIdentifier:event.target.value})}/></label>
+                <label className="wide">导航链接<input placeholder="https://..." value={appPackageEditor.navigationUrl} onChange={event=>setAppPackageEditor({...appPackageEditor,navigationUrl:event.target.value})}/></label>
+                <label className="wide">独立落地页域名<input placeholder="例如 https://daohang2.wflhc.cn/" value={appPackageEditor.landingOrigin} onChange={event=>setAppPackageEditor({...appPackageEditor,landingOrigin:event.target.value})}/></label>
+                <label>图标地址<input placeholder="https://.../icon.webp" value={appPackageEditor.icon} onChange={event=>setAppPackageEditor({...appPackageEditor,icon:event.target.value})}/></label>
+                <label>APK 文件地址<input placeholder="/download/app.apk" value={appPackageEditor.apkUrl} onChange={event=>setAppPackageEditor({...appPackageEditor,apkUrl:event.target.value})}/></label>
+                <label>状态<select value={appPackageEditor.status} onChange={event=>setAppPackageEditor({...appPackageEditor,status:event.target.value as 'active'|'disabled'})}><option value="active">启用</option><option value="disabled">停用</option></select></label>
+              </div>
+              <div className="nav-package-actions"><button className="nav-admin-primary" disabled={busy} onClick={async()=>{try{setBusy(true);const {id,...payload}=appPackageEditor;await saveAppPackage(payload,id);setAppPackageEditor({...emptyAppPackage});setAppPackages(await getAppPackages());setNotice(id?'应用包配置已更新，配置版本已递增':'应用包已创建');}catch(error){setNotice((error as Error).message);}finally{setBusy(false);}}}>{appPackageEditor.id?'保存配置':'新增应用包'}</button>{appPackageEditor.id&&<button onClick={()=>setAppPackageEditor({...emptyAppPackage})}>取消编辑</button>}</div>
+            </section>
+            <section className="nav-admin-card">
+              <h2>应用包与渠道链接</h2>
+              {!appPackages&&<p>正在加载应用包...</p>}
+              <div className="nav-package-list">{appPackages?.packages.map(item=><article key={item.id}>
+                <div className="nav-package-head">{item.icon?<img src={item.icon} alt=""/>:<i>APP</i>}<div><b>{item.name}</b><small>{item.key} · {item.androidPackage} · 配置 v{item.configVersion}</small></div><span className={item.status}>{item.status==='active'?'启用':'停用'}</span></div>
+                <p title={item.navigationUrl}>{item.navigationUrl}</p>
+                <div className="nav-package-links"><label>落地页<input readOnly value={item.landingUrl}/><button onClick={()=>void navigator.clipboard.writeText(item.landingUrl)}>复制</button></label><label>配置文件<input readOnly value={item.configUrl}/><button onClick={()=>void navigator.clipboard.writeText(item.configUrl)}>复制</button></label><label>Android 下载<input readOnly value={item.androidDownloadUrl}/><button onClick={()=>void navigator.clipboard.writeText(item.androidDownloadUrl)}>复制</button></label><label>iOS 下载<input readOnly value={item.iosDownloadUrl}/><button onClick={()=>void navigator.clipboard.writeText(item.iosDownloadUrl)}>复制</button></label></div>
+                <details><summary>渠道落地页链接（{appPackages.channels.filter(channel=>channel.status==='active').length}）</summary><div className="nav-package-channels">{appPackages.channels.filter(channel=>channel.status==='active').map(channel=>{const landingUrl=`${item.landingUrl}?channel=${channel.channelCode}`;return <div key={channel.id}><b>{channel.name}</b><code title={landingUrl}>{landingUrl}</code><button type="button" onClick={()=>void navigator.clipboard.writeText(landingUrl)}>复制落地页</button></div>})}</div></details>
+                <div className="nav-package-actions"><button onClick={()=>setAppPackageEditor({id:item.id,key:item.key,name:item.name,androidPackage:item.androidPackage,iosIdentifier:item.iosIdentifier,icon:item.icon,navigationUrl:item.navigationUrl,landingOrigin:item.landingOrigin||'',apkUrl:item.apkUrl,status:item.status})}>编辑</button><button className="danger" onClick={async()=>{if(!confirm(`确定删除 ${item.name}？`))return;try{await deleteAppPackage(item.id);setAppPackages(await getAppPackages());setNotice('应用包已删除');}catch(error){setNotice((error as Error).message);}}}>删除</button></div>
+              </article>)}</div>
+            </section>
+            <section className="nav-admin-card">
+              <div className="nav-package-daily-head">
+                <div><h2>每日数据</h2><p>按日期查看各应用包的落地页、下载、日活及激活留存数据。</p></div>
+                <label>渠道筛选<select value={appPackageChannel} onChange={event=>setAppPackageChannel(event.target.value)}><option value="">全部渠道</option><option value="NATURAL">自然流量</option>{appPackages?.channels.map(channel=><option key={channel.id} value={channel.channelCode}>{channel.name}（{channel.channelCode}）</option>)}</select></label>
+              </div>
+              <div className="nav-analytics-table nav-package-metrics"><div className="head"><span>日期 / 包 / 渠道</span><span>落地页</span><span>访客</span><span>按钮</span><span>下载</span><span>激活</span><span>启动</span><span>日活</span><span>次留</span><span>3日留</span><span>7日留</span></div>
+                {appPackageDailyRows.map(row=><div key={`${row.day}-${row.packageKey}`}><span><b>{row.day}</b><small>{row.packageName} · {row.channelName}</small></span><span>{row.landingViews}</span><span>{row.visitors}</span><span>{row.buttonClicks}</span><span>{row.downloads}</span><span>{row.installs}</span><span>{row.launches}</span><span>{row.dau}</span><span title={`${row.retention1Users}/${row.newUsers}`}>{row.retention1Rate===null?'—':`${row.retention1Rate}%`}</span><span title={`${row.retention3Users}/${row.newUsers}`}>{row.retention3Rate===null?'—':`${row.retention3Rate}%`}</span><span title={`${row.retention7Users}/${row.newUsers}`}>{row.retention7Rate===null?'—':`${row.retention7Rate}%`}</span></div>)}
+                {appPackages&&!appPackageDailyRows.length&&<div className="nav-admin-empty">当前渠道暂无每日数据</div>}
+              </div>
+            </section>
+          </>
+        )}
         {activePage === "site" && (
           <>
             <section className="nav-admin-card">
               <h2>全局站点配置</h2>
+              <div className="nav-display-mode-editor">
+                <div>
+                  <b>导航展示版本</b>
+                  <p>先选择草稿版本并预览；只有保存后再点击顶部“发布”，正式首页才会切换。</p>
+                </div>
+                <div className="nav-display-mode-options">
+                  <button type="button" className={(config.navigationDisplayMode||'text')==='text'?'active':''} onClick={()=>setConfig({...config,navigationDisplayMode:'text'})}><b>文字版</b><span>当前紧凑文字网格</span></button>
+                  <button type="button" className={config.navigationDisplayMode==='icon'?'active':''} onClick={()=>setConfig({...config,navigationDisplayMode:'icon'})}><b>图标版</b><span>显示图标与站点名称</span></button>
+                </div>
+                <div className="nav-display-preview-actions">
+                  <button type="button" onClick={()=>window.open('https://daohang.wflhc.cn/?preview=text','_blank','noopener,noreferrer')}>预览文字版</button>
+                  <button type="button" onClick={()=>window.open('https://daohang.wflhc.cn/?preview=icon','_blank','noopener,noreferrer')}>预览图标版</button>
+                </div>
+              </div>
               <div className="nav-admin-form">
                 <label>
                   全局永久域名（首页固定置顶）
@@ -1189,6 +1401,30 @@ export default function AdminPage() {
                       setConfig({ ...config, footerText: e.target.value })
                     }
                     placeholder="留空则不显示，可输入多行文字"
+                  />
+                </label>
+                <label>
+                  顶部商务合作按钮文字
+                  <input
+                    value={config.contactTopText||''}
+                    onChange={(e) => setConfig({ ...config, contactTopText: e.target.value })}
+                    placeholder="例如：商务联系"
+                  />
+                </label>
+                <label>
+                  底部商务合作文字
+                  <input
+                    value={config.contactText||''}
+                    onChange={(e) => setConfig({ ...config, contactText: e.target.value })}
+                    placeholder="例如：商务合作 | Telegram : @dahe32123"
+                  />
+                </label>
+                <label className="wide">
+                  商务合作跳转链接（顶部和底部共用）
+                  <input
+                    value={config.contactUrl||''}
+                    onChange={(e) => setConfig({ ...config, contactUrl: e.target.value.trim() })}
+                    placeholder="例如：https://t.me/dahe32123"
                   />
                 </label>
                 <label>
@@ -1248,6 +1484,7 @@ export default function AdminPage() {
               >
                 新增弹窗
               </button>
+              <button className="nav-admin-primary" onClick={()=>setCreativePickerType('popup')}>从广告中心选择</button>
             </div>
             <div className="nav-banner-list">
               {config.popups.map((popup, index) => (
@@ -1277,7 +1514,11 @@ export default function AdminPage() {
                 >
                   <span className="nav-banner-handle">⋮⋮</span>
                   {popup.image ? (
-                    <EncryptedImage src={popup.image} alt={popup.title || `弹窗 ${index + 1}`} />
+                    /[?&]media=video(?:&|$)/i.test(popup.image) ? (
+                      <EncryptedVideo src={popup.image} muted loop autoPlay playsInline />
+                    ) : (
+                      <EncryptedImage src={popup.image} alt={popup.title || `弹窗 ${index + 1}`} />
+                    )
                   ) : (
                     <div className="nav-banner-empty">请上传图片</div>
                   )}
@@ -1354,6 +1595,24 @@ export default function AdminPage() {
             </button>
           </section>
         )}
+        {activePage === "floating" && (
+          <section className="nav-admin-card">
+            <div className="nav-admin-title-row">
+              <div><h2>底部飘窗广告</h2><p>固定在导航页底部，从下方滑入，用户可以关闭。可从广告中心选择任意素材。</p></div>
+              <button className="nav-admin-primary" onClick={()=>setCreativePickerType('floating')}>从广告中心选择素材</button>
+            </div>
+            <div className="nav-banner-list">
+              {(config.floatingAds||[]).map((item,index)=><article key={item.id}>
+                {item.image?<EncryptedImage src={item.image} alt={`底部飘窗 ${index+1}`}/>:<div className="nav-banner-empty">暂无图片</div>}
+                <div className="nav-banner-fields"><b>底部飘窗 {index+1}</b><input value={item.link} readOnly placeholder="素材跳转链接"/></div>
+                <button onClick={()=>{const floatingAds=[...(config.floatingAds||[])];floatingAds[index]={...item,enabled:!item.enabled};setConfig({...config,floatingAds});}}>{item.enabled?'已启用':'已关闭'}</button>
+                <button className="danger" onClick={()=>setConfig({...config,floatingAds:(config.floatingAds||[]).filter((_,itemIndex)=>itemIndex!==index)})}>删除</button>
+              </article>)}
+              {!(config.floatingAds||[]).length&&<div className="nav-admin-empty">尚未配置底部飘窗，请从广告中心选择素材。</div>}
+            </div>
+            <button className="nav-admin-primary" disabled={busy} onClick={()=>{setBusy(true);void saveSiteConfig(config).then(saved=>{setConfig(saved);setDashboard({...dashboard,site:saved});setNotice('底部飘窗设置已保存，点击发布后前端生效');}).catch(error=>setNotice((error as Error).message)).finally(()=>setBusy(false));}}>{busy?'保存中...':'保存底部飘窗设置'}</button>
+          </section>
+        )}
         {activePage === "banners" && (
           <section className="nav-admin-card">
             <div className="nav-admin-title-row">
@@ -1375,6 +1634,7 @@ export default function AdminPage() {
               >
                 新增 Banner
               </button>
+              <button className="nav-admin-primary" onClick={()=>setCreativePickerType('banner')}>从广告中心选择</button>
             </div>
             <div className="nav-banner-list">
               {config.banners.map((banner, index) => (
@@ -1414,10 +1674,11 @@ export default function AdminPage() {
                 >
                   <span className="nav-banner-handle">⋮⋮</span>
                   {banner.image ? (
-                    <EncryptedImage
-                      src={banner.image}
-                      alt={`Banner ${index + 1}`}
-                    />
+                    /[?&]media=video(?:&|$)/i.test(banner.image) ? (
+                      <EncryptedVideo src={banner.image} muted loop autoPlay playsInline />
+                    ) : (
+                      <EncryptedImage src={banner.image} alt={`Banner ${index + 1}`} />
+                    )
                   ) : (
                     <div className="nav-banner-empty">请上传图片</div>
                   )}
@@ -1527,6 +1788,7 @@ export default function AdminPage() {
                 >
                   新增分类
                 </button>
+                {dashboard.categories.find(item=>item.id===(activeCategoryId||dashboard.categories[0]?.id))?.name!=="站长推荐"&&<button className="nav-admin-primary" onClick={()=>setCreativePickerType('icon')}>从广告中心选择图标</button>}
               </div>
               <div className="nav-admin-category-tabs">
                 {dashboard.categories.map((category) => (
@@ -1603,6 +1865,7 @@ export default function AdminPage() {
                         <div className="nav-admin-category-head">
                           <input
                             value={category.name}
+                            readOnly={category.name === "站长推荐"}
                             onChange={(e) => {
                               const categories = [...dashboard.categories];
                               categories[categoryIndex] = {
@@ -1612,7 +1875,7 @@ export default function AdminPage() {
                               setDashboard({ ...dashboard, categories });
                             }}
                           />
-                          <button
+                          {category.name !== "站长推荐" && <button
                             onClick={() => {
                               const categories = dashboard.categories.filter(
                                 (_, i) => i !== categoryIndex,
@@ -1626,8 +1889,10 @@ export default function AdminPage() {
                             }}
                           >
                             删除分类
-                          </button>
+                          </button>}
                         </div>
+                        {category.name === "站长推荐" && <div className="nav-ad-hint">此分类由智能推荐算法自动生成：从其他分类的全部启用产品中，根据最近 7 天展示、点击率和新品探索机会，每 30 分钟重新计算 25 个产品（手机端默认 5 行），无需手工添加或排序。</div>}
+                        <div style={category.name === "站长推荐" ? {display:"none"} : undefined}>
                         <div className="nav-icon-preview-toolbar">
                           <button
                             onClick={() => {
@@ -1768,11 +2033,6 @@ export default function AdminPage() {
                               ) : (
                                 <EncryptedImage src={link.image} />
                               )}
-                              {linkUploadProgress[link.id] !== undefined ? (
-                                <span className="nav-admin-upload-progress">
-                                  {linkUploadProgress[link.id]}%
-                                </span>
-                              ) : null}
                             </div>
                             <AssetSize source={link.image} savedSize={link.imageSize} />
                             <input
@@ -1790,18 +2050,6 @@ export default function AdminPage() {
                             />
                             <div className="nav-link-editor-trigger">
                               <span title={link.url}>{link.url}</span>
-                              <button
-                                onClick={() =>
-                                  setLinkEditor({
-                                    categoryIndex,
-                                    linkIndex,
-                                    name: link.name,
-                                    value: link.url,
-                                  })
-                                }
-                              >
-                                修改链接
-                              </button>
                             </div>
                             <select
                               value={category.id}
@@ -1826,24 +2074,6 @@ export default function AdminPage() {
                                 </option>
                               ))}
                             </select>
-                            <label className="nav-admin-upload">
-                              上传图标
-                              <input
-                                type="file"
-                                accept="image/jpeg,image/png,image/webp,image/gif,video/mp4"
-                                onChange={(e) => {
-                                  const file = e.target.files?.[0];
-                                  if (file) {
-                                    void uploadLinkImage(
-                                      file,
-                                      categoryIndex,
-                                      linkIndex,
-                                    );
-                                    e.currentTarget.value = "";
-                                  }
-                                }}
-                              />
-                            </label>
                             <button
                               className={
                                 link.enabled === false ? "disabled" : ""
@@ -1894,6 +2124,7 @@ export default function AdminPage() {
                         >
                           ＋ 添加导航链接
                         </button>
+                        </div>
                       </article>
                     ),
                 )}
@@ -1915,7 +2146,7 @@ export default function AdminPage() {
               <div className="nav-admin-title-row">
                 <div>
                   <h2>社交展示图片与链接</h2>
-                  <p>图片推荐 750×1000，3:4；图片仅允许上传并加密保存。</p>
+                  <p>图片推荐 600×800，3:4；上传后自动裁切压缩并加密保存。</p>
                 </div>
                 <button
                   onClick={async () => {
@@ -2041,38 +2272,6 @@ export default function AdminPage() {
           </>
         )}
       </main>
-      {linkEditor && (
-        <div className="nav-link-modal" role="dialog" aria-modal="true">
-          <button
-            className="backdrop"
-            aria-label="关闭"
-            onClick={() => setLinkEditor(null)}
-          />
-          <div className="panel">
-            <h3>修改链接</h3>
-            <p>{linkEditor.name}</p>
-            <textarea
-              rows={4}
-              autoFocus
-              value={linkEditor.value}
-              onChange={(event) =>
-                setLinkEditor({ ...linkEditor, value: event.target.value })
-              }
-              placeholder="请输入 https:// 开头的跳转地址"
-            />
-            <div>
-              <button onClick={() => setLinkEditor(null)}>取消</button>
-              <button
-                className="confirm"
-                disabled={busy}
-                onClick={() => void confirmLinkChange()}
-              >
-                {busy ? "保存中..." : "确认替换"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
       {iconDetail && (
         <div className="nav-icon-detail-modal">
           <button
